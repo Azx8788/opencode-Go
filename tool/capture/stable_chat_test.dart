@@ -92,7 +92,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('chat-title')), findsOneWidget);
         expect(find.text('Tasks'), findsNothing);
-        expect(find.byTooltip('Tasks · 0 running'), findsOneWidget);
+        expect(find.byTooltip('Tasks · 0 running'), findsNothing);
         final suffix = scale == 1 ? '' : '-${scale.toInt()}x';
         await writePng(
           '$_outputDir/$mode$suffix-idle.png',
