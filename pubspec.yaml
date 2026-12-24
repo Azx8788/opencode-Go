@@ -12,7 +12,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   # Dropping files onto the composer. Flutter exposes no native file-drop
   # channel of its own on desktop, so this is the one dependency the desktop
   # interaction work needs. Pinned exactly, because it registers a platform
