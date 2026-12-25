@@ -177,7 +177,7 @@ class ReleaseShapeTest {
         assertTrue(workflow.contains("--draft --latest=false"))
         assertFalse(Regex("""--draft=false|--latest(\s|$)|make_latest:\s*true""").containsMatchIn(workflow))
         assertTrue(workflow.contains("Refusing to touch a published release"))
-        assertTrue(workflow.contains("native/tool/release/identity_gate.sh --expect-signer \"$PUBLIC_CI_CERT_SHA256\""))
+        assertTrue(workflow.contains("native/tool/release/identity_gate.sh --expect-signer \"\$PUBLIC_CI_CERT_SHA256\""))
         assertTrue(workflow.contains("PUBLIC_CI_CERT_SHA256: 6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"))
         assertTrue(workflow.contains("opencode-plus-\$BUILT_NAME-\$CODE-arm64-v8a.apk"))
         assertTrue(workflow.contains("--plain-release"))

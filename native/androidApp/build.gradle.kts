@@ -455,7 +455,7 @@ abstract class VerifyNativeLibraries : DefaultTask() {
                     zip.entries().asSequence().map { it.name }
                         .filter { it.startsWith("lib/") && it.endsWith(".so") }
                         .map { it.removePrefix("lib/").substringBefore('/') }
-                        .distinct().sorted()
+                        .distinct().sorted().toList()
                 if ("arm64-v8a" !in presentAbis) problems += "${apk.name}: lib/arm64-v8a is missing"
                 if (apk.name.contains("-arm64-v8a-") && presentAbis.any { it != "arm64-v8a" }) {
                     problems += "${apk.name}: an arm64-v8a split also carries $presentAbis"
