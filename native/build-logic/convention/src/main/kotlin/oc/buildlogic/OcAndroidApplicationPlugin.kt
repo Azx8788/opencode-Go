@@ -39,7 +39,7 @@ class OcAndroidApplicationPlugin : Plugin<Project> {
                 }
                 compileSdk { ocCompileSdk() }
                 defaultConfig {
-                    applicationId = Namespaces.APP
+                    applicationId = Namespaces.GO_APPLICATION_ID
                     minSdk = Sdk.MIN
                     targetSdk = Sdk.TARGET
                     versionCode =
@@ -58,8 +58,7 @@ class OcAndroidApplicationPlugin : Plugin<Project> {
                 productFlavors {
                     create("preview") {
                         dimension = "channel"
-                        applicationIdSuffix =
-                            ".native" // side-by-side preview, own data, no migration
+                        applicationIdSuffix = ".preview" // com.azx8788.opencode.go.preview: side-by-side, own data, no migration
                     }
                 }
                 buildFeatures {

@@ -25,7 +25,7 @@ class ReleaseScriptContractTest {
         check(p.waitFor(1, TimeUnit.MINUTES) && p.exitValue() == 0) { "git ${args.toList()} failed: $out" }
     }
 
-    /** A repo shaped like the real one (script, version.properties, allocator stub), committed on `master`. */
+    /** A repo shaped like the real one (script, version.properties, allocator stub), committed on `main`. */
     private fun repo(): File {
         val dir = Files.createTempDirectory("native-release-contract").toFile()
         File(dir, "scripts").mkdirs()
@@ -36,7 +36,7 @@ class ReleaseScriptContractTest {
             writeText("#!/usr/bin/env bash\necho 110\n")
             setExecutable(true)
         }
-        git(dir, "init", "-q", "-b", "master")
+        git(dir, "init", "-q", "-b", "main")
         git(dir, "add", "-A")
         git(dir, "commit", "-q", "-m", "base")
         return dir
@@ -70,12 +70,12 @@ class ReleaseScriptContractTest {
     }
 
     @Test
-    fun `B-BUILD-029 a branch other than master is refused, and so is a detached head`() {
+    fun `B-BUILD-029 a branch other than main is refused, and so is a detached head`() {
         val dir = repo()
         git(dir, "checkout", "-q", "-b", "feature")
         val onBranch = run(dir, "--no-build")
         assertEquals(1, onBranch.exit, onBranch.output)
-        assertTrue(onBranch.output.contains("master only"), onBranch.output)
+        assertTrue(onBranch.output.contains("main only"), onBranch.output)
         git(dir, "checkout", "-q", "--detach")
         val detached = run(dir, "--no-build")
         assertEquals(1, detached.exit, detached.output)
@@ -83,7 +83,7 @@ class ReleaseScriptContractTest {
     }
 
     @Test
-    fun `B-BUILD-029 a clean master passes the checks and stops at the remote it cannot reach, never tagging`() {
+    fun `B-BUILD-029 a clean main passes the checks and stops at the remote it cannot reach, never tagging`() {
         val dir = repo()
         val r = run(dir, "--no-build")
         assertEquals(2, r.exit, r.output)
@@ -130,7 +130,7 @@ class ReleaseScriptContractTest {
         assertTrue(pushes.isNotEmpty() && tags.single() > gate && pushes.all { it > tags.single() }, "tag and push come after every gate")
         assertEquals("if \$GO; then", script.lines()[tags.single() - 1].trim(), "only --go reaches the tag")
         assertTrue(script.contains("set -euo pipefail"))
-        assertTrue(script.contains("readonly RELEASE_BRANCH=\"master\""))
+        assertTrue(script.contains("readonly RELEASE_BRANCH=\"main\""))
         assertTrue(script.contains("git status --porcelain=v1 --untracked-files=all"))
         assertTrue(script.contains("is not synchronized with"))
     }
@@ -138,8 +138,10 @@ class ReleaseScriptContractTest {
     @Test
     fun `B-BUILD-029 the script never publishes, and pins both signing lineages`() {
         assertFalse(script.contains("gh release") || script.contains("gh api"), "a person publishes the draft by hand")
-        assertTrue(script.contains("842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"))
-        assertTrue(script.contains("1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C"))
+        assertTrue(script.contains("6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"))
+        assertTrue(script.contains("FDEB941FD30E315FAAFCDFD1C2CAC376D34A65592EC099B6EEDD65358168A134"))
+        assertFalse(script.contains("842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"))
+        assertFalse(script.contains("1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C"))
         assertTrue(script.contains("Key values are never read or printed"))
     }
 }

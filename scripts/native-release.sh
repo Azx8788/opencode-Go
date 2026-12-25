@@ -10,15 +10,15 @@
 #
 # With --go, and only then:
 #   1. takes the next release versionCode (+10 steps, native/tool/version_code.sh allocate --kind release) and commits
-#      the bump on master;
+#      the bump on main;
 #   2. builds the switch release (arm64-v8a, x86_64, universal), runs the gates and the identity gate against the
 #      chosen lineage, writes SHA256SUMS;
-#   3. only when all of that passed: tags v<versionName>+<versionCode> and pushes master and the tag.
+#   3. only when all of that passed: tags v<versionName>+<versionCode> and pushes main and the tag.
 # The GitHub release itself is made by the native-release workflow as a DRAFT (make_latest=false); a person
 # publishes it by hand after the GO checklist.
 #
-# Refuses unless (dry run and --go alike): on master, the tree is clean (untracked files too), master equals
-# <remote>/master, version.properties holds a plain X.Y.Z versionName, AND the commit has both
+# Refuses unless (dry run and --go alike): on main, the tree is clean (untracked files too), main equals
+# <remote>/main, version.properties holds a plain X.Y.Z versionName, AND the commit has both
 #   * a passing Native CI verdict: the newest complete candidate lane run for HEAD's commit, including pictures,
 #     quality/security and Android tests, read from the verdict file its summary job writes (native/tool/ci/release_verdict.py,
 #     `gh` as the person running this), and
@@ -34,7 +34,7 @@
 # for the owner's phone, and --go refuses (a test build takes a number with version_code.sh allocate --kind build, and
 # is never tagged, because a tag would spend the public version name).
 # --tag-only (public lineage only; key-free): the same preflight and the same two gates (CI verdict and device smoke for
-# HEAD's commit), then with --go: the bump commit with its Release-Tag trailer, the tag, the push of master and the tag.
+# HEAD's commit), then with --go: the bump commit with its Release-Tag trailer, the tag, the push of main and the tag.
 # NO build, NO identity gate and no key file here: the public files are built, signed and checked by the Native release
 # workflow on the tag (native-release.yml), which makes the draft. It needs the release notes docs/releases/<tag>.md.
 # Without --go it is a dry run of exactly that: it prints every command it would run and changes nothing.
@@ -45,9 +45,9 @@
 # Exit: 0 done (dry run or release), 1 refused or a gate failed, 2 could not run.
 set -euo pipefail
 
-readonly RELEASE_BRANCH="master"
-readonly OWNER_LOCAL="1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C"
-readonly PUBLIC_CI="842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"
+readonly RELEASE_BRANCH="main"
+readonly OWNER_LOCAL="FDEB941FD30E315FAAFCDFD1C2CAC376D34A65592EC099B6EEDD65358168A134"
+readonly PUBLIC_CI="6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"
 readonly REMOTE="${OC_RELEASE_REMOTE:-origin}"
 
 usage() { sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -240,7 +240,7 @@ if $GO; then
   tag_taken && fail "tag $TAG already exists (here or on $REMOTE)."
 
   # 1. Take the number and commit the bump (local only until every gate passes).
-  # Only the release bump omits the marker: its master push matches no automatic workflow.
+  # Only the release bump omits the marker: its main push matches no automatic workflow.
   "$NATIVE/tool/version_code.sh" allocate --kind release --for "native release $NAME+$NEXT ($LINEAGE lineage)" >/dev/null ||
     fail "the allocator refused $NEXT"
   [[ "$(prop versionCode)" == "$NEXT" ]] || cannot "version.properties does not hold $NEXT after allocation"
@@ -276,11 +276,10 @@ if $BUILD; then
   (cd "$NATIVE" && ./gradlew --console=plain "-Poc.publicRelease=$public_flag" :quality:test :quality:secTest -Poc.mergedManifest=required) >>"$OUT/gradle.log" 2>&1 ||
     fail "quality/security gates failed; see $OUT/gradle.log"
   apk_dir="$NATIVE/androidApp/build/outputs/apk/switch/release"
-  for abi in arm64-v8a x86_64 universal; do
-    src="$(find "$apk_dir" -maxdepth 1 -name "*-$abi-release.apk" | head -n 1)"
-    [[ -n "$src" ]] || fail "no $abi APK in $apk_dir"
-    cp "$src" "$OUT/opencode-mobile-$built_name-$built_code-$abi.apk"
-  done
+  abi=arm64-v8a
+  src="$(find "$apk_dir" -maxdepth 1 -name "*-$abi-release.apk" | head -n 1)"
+  [[ -n "$src" ]] || fail "no arm64-v8a APK in $apk_dir"
+  cp "$src" "$OUT/opencode-plus-$built_name-$built_code-arm64-v8a.apk"
   (cd "$OUT" && sha256sum ./*.apk | sed 's# \./# #' >SHA256SUMS)
   say "  gate        frozen classes survive R8 in each APK (kept_classes_check.sh)"
   "$NATIVE/tool/release/kept_classes_check.sh" "$OUT"/*.apk || fail "a frozen class is missing from the minified APK."
@@ -310,11 +309,11 @@ fi
 cat <<EOF
 
 GO checklist for $TAG ($LINEAGE lineage) — every line is a person's check, in order:
-  [ ] identity gate PASS for the three APKs above (package io.github.eslamasabry.opencode_mobile, $NAME, one signer)
-  [ ] SHA256SUMS in ${OUT#"$ROOT"/} matches the three APKs
+  [ ] identity gate PASS for the arm64-v8a APK above (package io.github.eslamasabry.opencode_mobile, $NAME, one signer)
+  [ ] SHA256SUMS in ${OUT#"$ROOT"/} matches the arm64-v8a APK
   [ ] owner phone: native/tool/qa/owner_preflight.sh --expect-signer <installed lineage> PASS (docs/native/switch-day.md)
   [ ] run the native-release workflow on $TAG (Actions › Native release › Run workflow); it makes a DRAFT release
-  [ ] the draft holds the three APKs and SHA256SUMS, identical to the ones built here (compare SHA256SUMS)
+  [ ] the draft holds the arm64-v8a APK and SHA256SUMS, identical to the ones built here (compare SHA256SUMS)
   [ ] device smoke PASS for this commit (checked above; native/tool/qa/release_smoke.sh on the APK built here)
   [ ] docs first-run pictures: no STALE line under "docs pics" above (redraw: docs/native/release.md step 1)
   [ ] publish the draft by hand; never mark it latest until the owner says GO

@@ -12,6 +12,9 @@ import org.w3c.dom.Element
  */
 internal object ComponentFreeze {
     const val APP_ID = "io.github.eslamasabry.opencode_mobile"
+    /** Application id targeted by shortcuts (Kotlin class FQCNs above stay in APP_ID namespace). */
+    const val TARGET_PACKAGE = "com.azx8788.opencode.go"
+    const val PREVIEW_TARGET_PACKAGE = "com.azx8788.opencode.go.preview"
     private const val ANDROID = "http://schemas.android.com/apk/res/android"
     private const val TOOLS = "http://schemas.android.com/tools"
     private val componentTags = setOf("activity", "activity-alias", "service", "receiver", "provider")
@@ -170,7 +173,8 @@ internal object ComponentFreeze {
                 when {
                     intents.isEmpty() -> "has no intent"
                     intents.any { it.a("targetClass") != "$APP_ID.MainActivity" } -> "does not open $APP_ID.MainActivity"
-                    intents.any { it.a("targetPackage") != APP_ID } -> "does not target package $APP_ID"
+                    intents.any { it.a("targetPackage") !in setOf(TARGET_PACKAGE, PREVIEW_TARGET_PACKAGE) } ->
+                        "does not target package $TARGET_PACKAGE"
                     else -> null
                 }
             }

@@ -362,4 +362,9 @@ class AppUpdatesTest {
         assertEquals(1, feed.downloads)
         assertEquals(1, platform.installs.size)
     }
+
+    @Test
+    fun `B-BUILD-029 public update signer pin is the official OpenCode Plus certificate`() {
+        assertEquals("6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC", AppUpdates.PUBLIC_RELEASE_SIGNER_SHA256)
+    }
 }

@@ -9,6 +9,7 @@ import kotlin.test.assertTrue
 /** E00-S13: the freeze rule itself, on a planted tree. Each change names the differing name in its failure. */
 class ComponentFreezePlantedTest {
     private val p = ComponentFreeze.APP_ID
+    private val targetPkg = ComponentFreeze.TARGET_PACKAGE
 
     private fun manifest(dir: File, body: String): File =
         File(dir, "AndroidManifest.xml").apply {
@@ -51,7 +52,7 @@ class ComponentFreezePlantedTest {
 
     private val shortcuts =
         """<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-             <shortcut android:shortcutId="connect"><intent android:targetPackage="$p"
+             <shortcut android:shortcutId="connect"><intent android:targetPackage="$targetPkg"
                android:targetClass="$p.MainActivity"/></shortcut></shortcuts>"""
 
     private val worker =
@@ -78,6 +79,14 @@ class ComponentFreezePlantedTest {
 
     @Test
     fun `E00-S13 an unchanged tree passes`() = assertEquals(emptyList(), problems())
+
+    @Test
+    fun `E00-S13 a shortcut pointing at the wrong application package fails`() =
+        assertNamed("connect", problems(shortcutXml = shortcuts.replace(targetPkg, "com.example.other")))
+
+    @Test
+    fun `E00-S13 a shortcut pointing at the preview package passes`() =
+        assertEquals(emptyList(), problems(shortcutXml = shortcuts.replace(targetPkg, ComponentFreeze.PREVIEW_TARGET_PACKAGE)))
 
     private fun assertNamed(name: String, found: List<String>) {
         assertEquals(1, found.size, found.joinToString("\n"))

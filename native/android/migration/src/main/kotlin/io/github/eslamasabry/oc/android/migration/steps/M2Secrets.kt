@@ -46,6 +46,16 @@ internal enum class SecretKind(val reentry: ReentryKind?, val flagName: String?)
                 name.startsWith("oc.teamEngineAuth.") -> AppMade to idAfter("oc.teamEngineAuth.")
                 name.startsWith("oc.factsbook") -> Deferred to null
                 name.startsWith("oc.a2aBearer.") -> Dropped to null
+                // OpenCode Plus local secure keys (Phase 1 §1.5 explicit registration): copied under the same key
+                // when same-UID FSS is readable, never listed for re-entry here (Deferred). Cross-package installs
+                // restore them through backup v2 (Phase 2.3) or re-enter them in the ported feature.
+                name.startsWith("oc.telegramBot.token.") -> Deferred to null
+                name == "oc.channels.manager.apiKey" -> Deferred to null
+                name == "oc.channels.qqOfficial.clientSecret" -> Deferred to null
+                name == "oc.channels.onebot11.accessToken" -> Deferred to null
+                name.startsWith("oc.channels.") -> Deferred to null
+                name.startsWith("oc.longTermMemory.") -> Deferred to null
+                name.startsWith("oc.providerKeys.") -> Deferred to null
                 else -> Other to null
             }
         }

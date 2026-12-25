@@ -9,7 +9,7 @@ import kotlinx.serialization.json.longOrNull
 
 /** The release feed: GitHub's latest release of this project (Flutter `appUpdateLatestUrl`). */
 public const val APP_UPDATE_LATEST_URL: String =
-    "https://api.github.com/repos/Eslamasabry/opencode-mobile-next/releases/latest"
+    "https://api.github.com/repos/Azx8788/opencode-Go/releases/latest"
 
 /** One downloadable file of a release. */
 public data class ReleaseAsset(val name: String, val url: String, val size: Long)
@@ -146,7 +146,7 @@ public fun isTrustedReleaseFileUrl(url: String, feedOverride: String = ""): Bool
         u.path.startsWith(RELEASE_DOWNLOAD_PATH) && u.path.split('/').none { it == ".." || it == "." }
 }
 
-private const val RELEASE_DOWNLOAD_PATH = "/Eslamasabry/opencode-mobile-next/releases/download/"
+private const val RELEASE_DOWNLOAD_PATH = "/Azx8788/opencode-Go/releases/download/"
 
 /** Just enough URL reading for the trust check; anything odd is refused (null). */
 internal data class SimpleUrl(val scheme: String, val host: String, val port: Int?, val path: String, val hasUserInfo: Boolean) {

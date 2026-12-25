@@ -31,6 +31,8 @@ public object ReleaseKey {
         public val keyPassword: String?,
         /** One line to print when the old place was used; null otherwise. */
         public val notice: String?,
+        /** Keystore type from key.properties (`storeType`), PKCS12 when omitted. */
+        public val storeType: String = "PKCS12",
     )
 
     /** [named] is OC_KEY_PROPERTIES (blank counts as unset); [repo] is the repository root (the parent of native/). */
@@ -69,6 +71,7 @@ public object ReleaseKey {
             props.getProperty("keyAlias"),
             props.getProperty("keyPassword"),
             notice,
+            props.getProperty("storeType")?.trim()?.takeIf { it.isNotEmpty() } ?: "PKCS12",
         )
     }
 }

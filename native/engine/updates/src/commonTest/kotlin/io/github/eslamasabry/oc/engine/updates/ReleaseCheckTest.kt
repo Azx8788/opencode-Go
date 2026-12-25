@@ -29,7 +29,7 @@ class ReleaseCheckTest {
         }
     }
 
-    private val page = "https://github.com/Eslamasabry/opencode-mobile-next/releases"
+    private val page = "https://github.com/Azx8788/opencode-Go/releases"
 
     @Test
     fun `B-BUILD-010 build numbers are read from release tags`() {
@@ -56,7 +56,7 @@ class ReleaseCheckTest {
         )
         val release = assertIs<Outcome.Ok<ReleaseInfo?>>(ReleaseChecker(feed).fetchLatest()).value
 
-        assertTrue(feed.url!!.startsWith("https://api.github.com/repos/Eslamasabry/opencode-mobile-next/releases"))
+        assertTrue(feed.url!!.startsWith("https://api.github.com/repos/Azx8788/opencode-Go/releases"))
         assertEquals("v1.0.25+26-preview.5", release?.tag)
         assertEquals("$page/tag/v1", release?.pageUrl)
         assertEquals(RELEASE_NETWORK_TIMEOUT, feed.timeout)
@@ -109,16 +109,16 @@ class ReleaseCheckTest {
     fun `B-BUILD-012 a release URL that is not this project's GitHub page over https falls back to the release list`() = runTest {
         val hostile = listOf(
             "javascript:alert(1)",
-            "http://github.com/Eslamasabry/opencode-mobile-next/releases",
+            "http://github.com/Azx8788/opencode-Go/releases",
             "https://user:pass@github.com/releases",
             "https://github.com.evil.test/releases",
-            "https://github.com/Eslamasabry/opencode-mobile-next-evil/releases",
+            "https://github.com/Azx8788/opencode-Go-evil/releases",
             "https://github.com/another-owner/opencode-mobile-next/releases",
-            "https://github.com/Eslamasabry/opencode-mobile-next/issues",
-            "https://github.com/Eslamasabry/opencode-mobile-next/releases?tab=tags",
-            "https://github.com/Eslamasabry/opencode-mobile-next/releases#latest",
-            "https://github.com:8443/Eslamasabry/opencode-mobile-next/releases",
-            "https://github.com/Eslamasabry/opencode-mobile-next/releases/download/v1/a.apk",
+            "https://github.com/Azx8788/opencode-Go/issues",
+            "https://github.com/Azx8788/opencode-Go/releases?tab=tags",
+            "https://github.com/Azx8788/opencode-Go/releases#latest",
+            "https://github.com:8443/Azx8788/opencode-Go/releases",
+            "https://github.com/Azx8788/opencode-Go/releases/download/v1/a.apk",
             "https://example.test/rel",
             "",
         )

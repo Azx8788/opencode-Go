@@ -6,23 +6,23 @@
 #                                         [--plain-release | --test-build] [--package P] <apk>...
 #
 # Every APK must:
-#   - be package io.github.eslamasabry.opencode_mobile (the switch build; --package only for a planted test);
-#   - carry versionCode N and versionName X.Y.Z (default: native/version.properties), N at least 10010, X.Y.Z plain
+#   - be package com.azx8788.opencode.go (the switch build; --package only for a planted test);
+#   - carry versionCode N and versionName X.Y.Z (default: native/version.properties), N at least 2000000, X.Y.Z plain
 #     (the public release, --plain-release, the default); a build that is not the public release (--test-build, the
-#     owner lineage) carries X.Y.Z-test.N instead, with the same N, and --version-name then names that full name;
+#     test-signed lineage) carries X.Y.Z-test.N instead, with the same N, and --version-name then names that full name;
 #   - verify with apksigner and print exactly ONE signer whose SHA-256 equals --expect-signer;
-# and all APKs given (the ABI splits and the universal one) must carry the same versionCode.
-# --expect-signer must be one of the two live lineages (Owner local 1DE5BF08…, Public CI 842284B2…); the Legacy CI
+# and all APKs given (release arm64-v8a APKs) must carry the same versionCode.
+# --expect-signer must be one of the two live lineages (Official release 6EF379E5…, Test signer FDEB941F…); the Legacy CI
 # certificate and debug keys are refused. Nothing here reads, prints or needs a key.
 # Tools: OC_APKSIGNER / OC_AAPT, else the newest build-tools under ANDROID_HOME / ANDROID_SDK_ROOT / local.properties,
 # else PATH.
 # Exit: 0 every APK passed, 1 refused (each problem printed), 2 could not run.
 set -uo pipefail
 
-readonly SWITCH_PACKAGE="io.github.eslamasabry.opencode_mobile"
-readonly FIRST_RELEASE_CODE=10010
-readonly OWNER_LOCAL="1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C"
-readonly PUBLIC_CI="842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"
+readonly SWITCH_PACKAGE="com.azx8788.opencode.go"
+readonly FIRST_RELEASE_CODE=2000000
+readonly TEST_SIGNER="FDEB941FD30E315FAAFCDFD1C2CAC376D34A65592EC099B6EEDD65358168A134"
+readonly PUBLIC_CI="6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"
 readonly LEGACY_CI="2D010C2103CB2F78ABAACA690EAD4D45F8003A6C0A02082CD2A2AE62FD18D0EC"
 
 usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -51,9 +51,9 @@ done
 expect="$(tr -d ':[:space:]' <<<"$expect" | tr '[:lower:]' '[:upper:]')"
 [[ "$expect" =~ ^[0-9A-F]{64}$ ]] || cannot "--expect-signer is not a SHA-256 fingerprint"
 case "$expect" in
-  "$OWNER_LOCAL" | "$PUBLIC_CI") ;;
+  "$PUBLIC_CI" | "$TEST_SIGNER") ;;
   "$LEGACY_CI") echo "REFUSED: --expect-signer is the Legacy CI certificate; native never ships on it." >&2; exit 1 ;;
-  *) echo "REFUSED: --expect-signer is not a live lineage (Owner local 1DE5BF08…, Public CI 842284B2…)." >&2; exit 1 ;;
+  *) echo "REFUSED: --expect-signer is not a live lineage (Official release 6EF379E5…, Test signer FDEB941F…)." >&2; exit 1 ;;
 esac
 
 props="$native_dir/version.properties"

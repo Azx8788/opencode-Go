@@ -122,6 +122,7 @@ class EntryIntentParserTest {
         fun tile(pkg: String, cls: String) = IntentFields(action = EntryExtras.ACTION_TILE_PREFERENCES, component = pkg to cls)
         assertEquals(listOf<EntryRequest>(EntryRequest.TilePreferences(TileId.Attention, T0)), parse(tile(EntryExtras.APP_PACKAGE, EntryExtras.ATTENTION_TILE)))
         assertEquals(listOf<EntryRequest>(EntryRequest.TilePreferences(TileId.Pause, T0)), parse(tile(EntryExtras.APP_PACKAGE, EntryExtras.PAUSE_TILE)))
+        assertEquals(listOf<EntryRequest>(EntryRequest.TilePreferences(TileId.Attention, T0)), parse(tile(EntryExtras.PREVIEW_PACKAGE, EntryExtras.ATTENTION_TILE)))
         assertEquals(emptyList(), parse(tile("com.other", EntryExtras.ATTENTION_TILE)))
         assertEquals(emptyList(), parse(tile(EntryExtras.APP_PACKAGE, "${EntryExtras.APP_PACKAGE}.Other")))
         assertEquals(emptyList(), parse(IntentFields(action = EntryExtras.ACTION_TILE_PREFERENCES)))

@@ -33,12 +33,12 @@ class AppReleaseTest {
 
     @Test
     fun `B-MIGR-012 only GitHub release downloads of this project are trusted`() {
-        val ok = "https://github.com/Eslamasabry/opencode-mobile-next/releases/download/v2.2.0%2B58/a.apk"
+        val ok = "https://github.com/Azx8788/opencode-Go/releases/download/v2.2.0%2B58/a.apk"
         assertTrue(isTrustedReleaseFileUrl(ok))
         assertFalse(isTrustedReleaseFileUrl(ok.replace("https", "http")))
         assertFalse(isTrustedReleaseFileUrl("https://github.com/someone/else/releases/download/a.apk"))
-        assertFalse(isTrustedReleaseFileUrl("https://user@github.com/Eslamasabry/opencode-mobile-next/releases/a.apk"))
-        assertFalse(isTrustedReleaseFileUrl("https://github.com.evil.example/Eslamasabry/opencode-mobile-next/releases/a"))
+        assertFalse(isTrustedReleaseFileUrl("https://user@github.com/Azx8788/opencode-Go/releases/a.apk"))
+        assertFalse(isTrustedReleaseFileUrl("https://github.com.evil.example/Azx8788/opencode-Go/releases/a"))
         assertFalse(isTrustedReleaseFileUrl("not a url"))
         // Proof builds: only the feed's own origin.
         assertTrue(isTrustedReleaseFileUrl("http://localhost:8080/a.apk", feedOverride = "http://localhost:8080/feed.json"))

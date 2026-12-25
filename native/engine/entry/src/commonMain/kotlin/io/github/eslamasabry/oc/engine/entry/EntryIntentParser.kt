@@ -30,9 +30,11 @@ public object EntryExtras {
     public const val ACTION_SEND: String = "android.intent.action.SEND"
     public const val ACTION_TILE_PREFERENCES: String = "android.service.quicksettings.action.QS_TILE_PREFERENCES"
 
-    public const val APP_PACKAGE: String = "io.github.eslamasabry.opencode_mobile"
-    public const val ATTENTION_TILE: String = "$APP_PACKAGE.AttentionTileService"
-    public const val PAUSE_TILE: String = "$APP_PACKAGE.PauseTileService"
+    /** Application id of the OpenCode Plus release build (class FQCNs keep the frozen Kotlin namespace below). */
+    public const val APP_PACKAGE: String = "com.azx8788.opencode.go"
+    public const val PREVIEW_PACKAGE: String = "com.azx8788.opencode.go.preview"
+    public const val ATTENTION_TILE: String = "io.github.eslamasabry.opencode_mobile.AttentionTileService"
+    public const val PAUSE_TILE: String = "io.github.eslamasabry.opencode_mobile.PauseTileService"
 
     /** Every string extra the reader removes after reading (rejected values are consumed too, 07 §7.1). */
     public val owned: List<String> =
@@ -107,7 +109,7 @@ public object EntryIntentParser {
     internal fun tile(fields: IntentFields, now: Instant): EntryRequest.TilePreferences? {
         if (fields.action != EntryExtras.ACTION_TILE_PREFERENCES) return null
         val (pkg, cls) = fields.component ?: return null
-        if (pkg != EntryExtras.APP_PACKAGE) return null
+        if (pkg != EntryExtras.APP_PACKAGE && pkg != EntryExtras.PREVIEW_PACKAGE) return null
         val tile =
             when (cls) {
                 EntryExtras.ATTENTION_TILE -> TileId.Attention

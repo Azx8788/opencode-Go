@@ -66,13 +66,13 @@ class ReleaseGate(unittest.TestCase):
         g = lambda *a, cwd=os.path.join(t, 'work'): subprocess.run(['git', *a], cwd=cwd, check=True, capture_output=True, text=True,
                                                                   env=self.git_env)
         self.git = g
-        g('init', '-q', '-b', 'master')
+        g('init', '-q', '-b', 'main')
         open(os.path.join(t, 'work/.gitignore'), 'w').write('native/build/\n')
         g('add', '-A')
         g('commit', '-q', '-m', 'x')
         g('init', '-q', '--bare', os.path.join(t, 'remote.git'), cwd=t)
         g('remote', 'add', 'origin', os.path.join(t, 'remote.git'))
-        g('push', '-q', 'origin', 'master')
+        g('push', '-q', 'origin', 'main')
         self.sha = g('rev-parse', 'HEAD').stdout.strip()
         # The tree's own versionCode: every owner build bumps it, so a fixed number goes stale.
         self.code = re.search(r'^versionCode=(\d+)', open(os.path.join(REPO, 'native/version.properties')).read(), re.M).group(1)

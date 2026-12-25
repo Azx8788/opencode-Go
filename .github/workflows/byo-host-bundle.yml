@@ -3,9 +3,7 @@
 name: BYO host bundle draft
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,7 +15,7 @@ concurrency:
 
 jobs:
   bundle:
-    if: github.repository == 'Eslamasabry/opencode-mobile-next' && startsWith(github.ref, 'refs/tags/v')
+    if: ${{ false }} # Disabled during Native reboot on Azx8788/opencode-Go (Phase 1); no upstream host bundles.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

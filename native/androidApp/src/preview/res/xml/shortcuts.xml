@@ -12,7 +12,7 @@
         android:shortcutLongLabel="@string/shortcut_connect_long">
         <intent
             android:action="android.intent.action.MAIN"
-            android:targetPackage="io.github.eslamasabry.opencode_mobile.native"
+            android:targetPackage="com.azx8788.opencode.go.preview"
             android:targetClass="io.github.eslamasabry.opencode_mobile.MainActivity">
             <extra android:name="oc.shortcut" android:value="connect" />
         </intent>
@@ -25,7 +25,7 @@
         android:shortcutLongLabel="@string/shortcut_new_task_long">
         <intent
             android:action="android.intent.action.MAIN"
-            android:targetPackage="io.github.eslamasabry.opencode_mobile.native"
+            android:targetPackage="com.azx8788.opencode.go.preview"
             android:targetClass="io.github.eslamasabry.opencode_mobile.MainActivity">
             <extra android:name="oc.shortcut" android:value="new_task" />
         </intent>

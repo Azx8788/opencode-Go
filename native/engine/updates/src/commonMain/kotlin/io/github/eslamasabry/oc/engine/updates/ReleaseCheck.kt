@@ -18,8 +18,8 @@ import kotlin.time.Duration.Companion.seconds
  * valid non-draft build and points at its release page. Nothing downloads. Pre-releases count: the preview lineage is
  * this app's distribution channel.
  */
-public const val RELEASES_API_URL: String = "https://api.github.com/repos/Eslamasabry/opencode-mobile-next/releases"
-public const val RELEASES_PAGE_URL: String = "https://github.com/Eslamasabry/opencode-mobile-next/releases"
+public const val RELEASES_API_URL: String = "https://api.github.com/repos/Azx8788/opencode-Go/releases"
+public const val RELEASES_PAGE_URL: String = "https://github.com/Azx8788/opencode-Go/releases"
 public val RELEASE_NETWORK_TIMEOUT: Duration = 10.seconds
 
 /** The newest release: its tag and a release page that is safe to open. */
@@ -106,8 +106,8 @@ public fun trustedReleasePageUrl(value: String?): String? {
     if (!m.groupValues[2].equals("github.com", ignoreCase = true)) return null
     val segments = m.groupValues[3].removePrefix("/").split('/')
     if (segments.size < 3) return null
-    if (!segments[0].equals("Eslamasabry", ignoreCase = true)) return null
-    if (!segments[1].equals("opencode-mobile-next", ignoreCase = true)) return null
+    if (!segments[0].equals("Azx8788", ignoreCase = true)) return null
+    if (!segments[1].equals("opencode-Go", ignoreCase = true)) return null
     if (!segments[2].equals("releases", ignoreCase = true)) return null
     val ok = segments.size == 3 || (segments.size == 5 && segments[3].equals("tag", ignoreCase = true) && segments[4].isNotEmpty())
     return if (ok) value else null

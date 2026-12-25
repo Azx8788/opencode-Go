@@ -14,10 +14,10 @@ import kotlin.test.assertTrue
 // Native twin of Flutter PR #126 (lib/update/in_app_update_service.dart, in_app_update_notice.dart and
 // test/in_app_update_service_test.dart): what native's updater had to close.
 
-private const val REPO = "https://github.com/Eslamasabry/opencode-mobile-next"
+private const val REPO = "https://github.com/Azx8788/opencode-Go"
 
 private const val FILES = "$REPO/releases/download/v2.2.0%2B58"
-private const val OTHER = "Eslamasabry/opencode-mobile-next/releases/download"
+private const val OTHER = "Azx8788/opencode-Go/releases/download"
 
 private fun release(apkUrl: String, sumsUrl: String? = "$FILES/SHA256SUMS", apkName: String = "app.apk") =
     """

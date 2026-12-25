@@ -817,7 +817,7 @@ class Workflow(unittest.TestCase):
         wf = open(os.path.join(root, '.github', 'workflows', 'native-ci.yml')).read()
         plan_job = wf[wf.index('  plan:'):wf.index('  compile:')]
         self.assertIn('run_apk:', plan_job)
-        for ref in ('native/glass-next', 'native/merge-proof-', 'native/rf-merge-proof-', 'master'):
+        for ref in ('main', 'native/reboot', 'native/merge-proof-', 'native/rf-merge-proof-'):
             self.assertIn(ref, plan_job)
         code, md = run_gate(
             '> Task :feature:chats:desktopTest\n',
@@ -874,15 +874,15 @@ class GradleCache(unittest.TestCase):
     def test_B_CI_340_a_work_branch_tag_or_pull_ref_reads_the_gradle_cache_and_never_writes_it(self):
         reads = ('refs/heads/native/glm-ci-cache-day1', 'refs/heads/native/glass-next-old',
                  'refs/heads/native/nextgen', 'refs/heads/mastery',
+                 'refs/heads/master', 'refs/heads/native/glass-next', 'refs/heads/native/next',
                  'refs/tags/v3.0.2+10150', 'refs/pull/12/merge', '')
         for ref in reads:
             with self.subTest(ref=ref):
                 self.assertTrue(self.read_only(ref),
                                 'a work branch, a tag, a pull ref or an empty ref must only read the Gradle cache')
 
-    def test_B_CI_341_the_line_and_master_write_the_gradle_cache(self):
-        writes = ('refs/heads/master', 'refs/heads/native/glass-next', 'refs/heads/native/next',
-                  'refs/heads/native/screens-merge41')
+    def test_B_CI_341_the_line_and_main_write_the_gradle_cache(self):
+        writes = ('refs/heads/main', 'refs/heads/native/reboot')
         for ref in writes:
             with self.subTest(ref=ref):
                 self.assertFalse(self.read_only(ref), 'the line and master must still write the Gradle cache')

@@ -1,17 +1,19 @@
-# Native (Kotlin) release build (E01-S03). Runbook: docs/native/release.md.
+# Native (Kotlin) OpenCode Plus release build (E01-S03). Runs ONLY when a maintainer starts it by hand.
 #
-# Runs ONLY when a maintainer starts it by hand (Actions › Native release › Run workflow) for a tag that
-# scripts/native-release.sh --go pushed. It never runs on push, tag or schedule.
+# Builds the switch release (applicationId com.azx8788.opencode.go, arm64-v8a ONLY) and attaches it to a DRAFT GitHub
+# release with make_latest=false. A person publishes the draft after the GO checklist; this workflow never publishes,
+# never marks a release latest and never overwrites a published release.
 #
-# Builds the switch release (package io.github.eslamasabry.opencode_mobile) as three APKs — arm64-v8a, x86_64 and
-# universal, all with the same versionCode — signed with the Public CI lineage, runs the identity gate
-# (native/tool/release/identity_gate.sh: package, version, exactly one signer equal to the Public CI fingerprint),
-# writes SHA256SUMS, and attaches all four files to a DRAFT GitHub release with make_latest=false. A person publishes
-# the draft after the GO checklist; this workflow never publishes, never marks a release latest and never overwrites a
-# published release.
+# Signing modes (`signing` input):
+#   official: signs with the official OpenCode Plus release keystore (RELEASE_KEYSTORE_* secrets), requires certificate
+#             SHA-256 == PUBLIC_CI_CERT_SHA256 (the legacy OpenCode Plus signer 6EF379E5...), builds the plain public
+#             version name (-Poc.publicRelease=true) and runs identity_gate.sh against the official certificate.
+#   test:     signs with the CI test keystore (SIGNING_KEYSTORE_* or TEST_KEYSTORE_* secrets), verifies the certificate
+#             against TEST_CERT_SHA256 / SIGNING_CERT_SHA256, builds <name>-test.<code> (-Poc.publicRelease=false) and
+#             runs identity_gate.sh --test-build against the test certificate. Output title is marked (test-signed draft).
 #
-# Fails closed: without the four RELEASE_* secrets, or with a keystore that is not the Public CI lineage, the job stops
-# before Gradle runs. The key file and keystore live in the runner's temp folder and are deleted after the build.
+# Firebase is optional: FIREBASE_GOOGLE_SERVICES_B64 is only installed when non-empty; without it telemetry stays no-op.
+# Fails closed on missing signing secrets, wrong certificate, missing R8 mapping, non-arm64 APK or identity gate failure.
 
 name: Native release
 
@@ -19,9 +21,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag pushed by scripts/native-release.sh --go (vX.Y.Z+N)"
+        description: "Release tag (vX.Y.Z+N) matching native/version.properties"
         required: true
         type: string
+      signing:
+        description: "Signer lineage: official (owner release key) or test (CI test key, draft only)"
+        type: choice
+        options: [official, test]
+        default: test
 
 permissions:
   contents: write
@@ -31,8 +38,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Public CI lineage (docs/native/release-identity.md). Never rotated, never substituted.
-  PUBLIC_CI_CERT_SHA256: 842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C
+  # Official OpenCode Plus release lineage (legacy OpenCode Plus signer). Never rotated by CI.
+  PUBLIC_CI_CERT_SHA256: 6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC
 
 jobs:
   build:
@@ -41,25 +48,39 @@ jobs:
     steps:
       - name: Require the release signing secrets
         env:
-          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          FIREBASE_B64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_B64 }}
+          SIGNING_MODE: ${{ inputs.signing }}
+          OFFICIAL_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          OFFICIAL_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
+          OFFICIAL_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          OFFICIAL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          TEST_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 || secrets.TEST_KEYSTORE_BASE64 }}
+          TEST_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD || secrets.TEST_STORE_PASSWORD }}
+          TEST_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS || secrets.TEST_KEY_ALIAS }}
+          TEST_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD || secrets.TEST_KEY_PASSWORD }}
+          TEST_CERT: ${{ secrets.SIGNING_CERT_SHA256 || secrets.TEST_CERT_SHA256 }}
         run: |
           set -euo pipefail
           missing=()
-          # B-180: the takeover build is the Flutter app's package and must keep its Firebase app (opt-in analytics,
-          # crash reports, Performance); without the private config it would silently send nothing for people who agreed.
-          [ -n "$FIREBASE_B64" ]   || missing+=(FIREBASE_GOOGLE_SERVICES_B64)
-          [ -n "$KEYSTORE_B64" ]   || missing+=(RELEASE_KEYSTORE_BASE64)
-          [ -n "$STORE_PASSWORD" ] || missing+=(RELEASE_STORE_PASSWORD)
-          [ -n "$KEY_ALIAS" ]      || missing+=(RELEASE_KEY_ALIAS)
-          [ -n "$KEY_PASSWORD" ]   || missing+=(RELEASE_KEY_PASSWORD)
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Native release blocked: repository secrets not set: ${missing[*]}"
+          if [ "$SIGNING_MODE" = "official" ]; then
+            [ -n "$OFFICIAL_KEYSTORE_B64" ]   || missing+=(RELEASE_KEYSTORE_BASE64)
+            [ -n "$OFFICIAL_STORE_PASSWORD" ] || missing+=(RELEASE_STORE_PASSWORD_or_RELEASE_KEYSTORE_PASSWORD)
+            [ -n "$OFFICIAL_KEY_ALIAS" ]      || missing+=(RELEASE_KEY_ALIAS)
+            [ -n "$OFFICIAL_KEY_PASSWORD" ]   || missing+=(RELEASE_KEY_PASSWORD)
+          elif [ "$SIGNING_MODE" = "test" ]; then
+            [ -n "$TEST_KEYSTORE_B64" ]   || missing+=(SIGNING_KEYSTORE_BASE64)
+            [ -n "$TEST_STORE_PASSWORD" ] || missing+=(SIGNING_STORE_PASSWORD)
+            [ -n "$TEST_KEY_ALIAS" ]      || missing+=(SIGNING_KEY_ALIAS)
+            [ -n "$TEST_KEY_PASSWORD" ]   || missing+=(SIGNING_KEY_PASSWORD)
+            [ -n "$TEST_CERT" ]           || missing+=(SIGNING_CERT_SHA256_or_TEST_CERT_SHA256)
+          else
+            echo "::error::Unknown signing mode '$SIGNING_MODE'"
             exit 1
           fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Native release blocked: repository secrets not set for $SIGNING_MODE signing: ${missing[*]}"
+            exit 1
+          fi
+          echo "Firebase secret present: $([ -n "${{ secrets.FIREBASE_GOOGLE_SERVICES_B64 }}" ] && echo yes || echo no) (optional)"
 
       - name: Check the tag shape
         env:
@@ -80,7 +101,7 @@ jobs:
       - name: Require device-tested agent pins
         run: python3 -I native/tool/qa/check_tested_pins.py
 
-      - name: Require the tag to match version.properties and master
+      - name: Require the tag to match version.properties and release branch
         id: version
         env:
           TAG: ${{ inputs.tag }}
@@ -93,14 +114,21 @@ jobs:
             echo "::error::native/version.properties is $name+$code, the tag is $TAG"
             exit 1
           fi
-          git fetch --quiet origin master
-          if ! git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/master; then
-            echo "::error::$TAG is not on master"
+          git fetch --quiet origin main || true
+          git fetch --quiet origin native/reboot || true
+          base_ref=""
+          if git rev-parse --verify -q origin/main >/dev/null 2>&1; then
+            base_ref="origin/main"
+          elif git rev-parse --verify -q origin/native/reboot >/dev/null 2>&1; then
+            base_ref="origin/native/reboot"
+          fi
+          if [ -z "$base_ref" ] || ! git merge-base --is-ancestor "$(git rev-parse HEAD)" "$base_ref"; then
+            echo "::error::$TAG is not on origin/main or origin/native/reboot"
             exit 1
           fi
           notes="docs/releases/$TAG.md"
-          if [ ! -s "$notes" ] || [ "$(head -n 1 "$notes")" != "# OpenCode Mobile $name+$code" ]; then
-            echo "::error::$notes must exist and start with '# OpenCode Mobile $name+$code'"
+          if [ ! -s "$notes" ] || [ "$(head -n 1 "$notes")" != "# OpenCode Plus $name+$code" ]; then
+            echo "::error::$notes must exist and start with '# OpenCode Plus $name+$code'"
             exit 1
           fi
           # A public release never reuses a version name: no other tag may carry v<name>+<build> (test builds are never tagged).
@@ -112,8 +140,14 @@ jobs:
           if gh release view "$TAG" --json isDraft > "$RUNNER_TEMP/release-state.json" 2>/dev/null; then
             python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("isDraft") is True else "Refusing to touch a published release")' "$RUNNER_TEMP/release-state.json"
           fi
+          if [ "${{ inputs.signing }}" = "test" ]; then
+            built_name="$name-test.$code"
+          else
+            built_name="$name"
+          fi
           {
             echo "name=$name"
+            echo "built_name=$built_name"
             echo "code=$code"
           } >> "$GITHUB_OUTPUT"
 
@@ -131,7 +165,6 @@ jobs:
       - name: Install the pinned Android SDK parts
         run: |
           set -euo pipefail
-          # `yes` is cut off when sdkmanager has read enough; under pipefail that ended the step (first run, 2026-11-10).
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > native/local.properties
@@ -141,22 +174,43 @@ jobs:
 
       - name: Write the signing file outside the repository
         env:
-          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          SIGNING_MODE: ${{ inputs.signing }}
+          OFFICIAL_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          OFFICIAL_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
+          OFFICIAL_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          OFFICIAL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          TEST_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 || secrets.TEST_KEYSTORE_BASE64 }}
+          TEST_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD || secrets.TEST_STORE_PASSWORD }}
+          TEST_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS || secrets.TEST_KEY_ALIAS }}
+          TEST_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD || secrets.TEST_KEY_PASSWORD }}
+          TEST_CERT_SECRET: ${{ secrets.SIGNING_CERT_SHA256 || secrets.TEST_CERT_SHA256 }}
           KEYSTORE: ${{ runner.temp }}/native-release.jks
           KEY_PROPERTIES: ${{ runner.temp }}/native-key.properties
         run: |
           set -euo pipefail
           umask 077
+          if [ "$SIGNING_MODE" = "official" ]; then
+            KEYSTORE_B64="$OFFICIAL_KEYSTORE_B64"
+            STORE_PASSWORD="$OFFICIAL_STORE_PASSWORD"
+            KEY_ALIAS="$OFFICIAL_KEY_ALIAS"
+            KEY_PASSWORD="$OFFICIAL_KEY_PASSWORD"
+            EXPECTED_CERT="$PUBLIC_CI_CERT_SHA256"
+            STORE_TYPE="PKCS12"
+          else
+            KEYSTORE_B64="$TEST_KEYSTORE_B64"
+            STORE_PASSWORD="$TEST_STORE_PASSWORD"
+            KEY_ALIAS="$TEST_KEY_ALIAS"
+            KEY_PASSWORD="$TEST_KEY_PASSWORD"
+            EXPECTED_CERT="$(printf '%s' "$TEST_CERT_SECRET" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+            STORE_TYPE="PKCS12"
+          fi
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"
-          # Refuse before building if the keystore is not the Public CI lineage.
+          # Refuse before building if the keystore is not the expected lineage. Values and passwords are never printed.
           actual="$(OC_STORE_PASSWORD="$STORE_PASSWORD" keytool -J-Duser.language=en -list -v \
-              -keystore "$KEYSTORE" -alias "$KEY_ALIAS" -storepass:env OC_STORE_PASSWORD |
+              -keystore "$KEYSTORE" -alias "$KEY_ALIAS" -storetype "$STORE_TYPE" -storepass:env OC_STORE_PASSWORD |
             sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-          if [ "$actual" != "$PUBLIC_CI_CERT_SHA256" ]; then
-            echo "::error::The keystore certificate is not the Public CI lineage"
+          if [ "$actual" != "$EXPECTED_CERT" ]; then
+            echo "::error::The keystore certificate ($actual) does not match expected signer (${EXPECTED_CERT:0:8}...) for $SIGNING_MODE"
             exit 1
           fi
           printf '%s\n' \
@@ -164,59 +218,82 @@ jobs:
             "storePassword=$STORE_PASSWORD" \
             "keyAlias=$KEY_ALIAS" \
             "keyPassword=$KEY_PASSWORD" \
+            "storeType=$STORE_TYPE" \
             > "$KEY_PROPERTIES"
+          {
+            echo "EXPECTED_CERT=$EXPECTED_CERT"
+            echo "SIGNING_MODE=$SIGNING_MODE"
+          } >> "$GITHUB_ENV"
+          echo "Keystore certificate matches expected signer ${EXPECTED_CERT:0:8}…"
 
-      - name: Install the Firebase config (never in git, never printed)
+      - name: Install the Firebase config (optional, never in git, never printed)
         env:
           FIREBASE_B64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_B64 }}
         run: |
           set -euo pipefail
+          if [ -z "$FIREBASE_B64" ]; then
+            echo "No Firebase secret configured: telemetry stays a no-op (default)."
+            exit 0
+          fi
           dir="$RUNNER_TEMP/oc-firebase"
           mkdir -p "$dir"
-          # The same Firebase app as the Flutter release (android-release.yml): the switch package's config.
-          printf '%s' "$FIREBASE_B64" | base64 -d > "$dir/google-services-io.github.eslamasabry.opencode_mobile.json"
+          printf '%s' "$FIREBASE_B64" | base64 -d > "$dir/google-services-com.azx8788.opencode.go.json"
           echo "OC_GOOGLE_SERVICES_DIR=$dir" >> "$GITHUB_ENV"
           echo "Firebase config installed"
 
-      - name: Build the switch release
+      - name: Build the switch release (arm64-v8a)
         env:
           OC_KEY_PROPERTIES: ${{ runner.temp }}/native-key.properties
+          SIGNING_MODE: ${{ inputs.signing }}
+          TEST_CERT_SHA256: ${{ env.EXPECTED_CERT }}
         working-directory: native
         run: |
           set -euo pipefail
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          # The same build memory as native CI (native-setup): R8 on the full app does not fit the project default.
-          ./gradlew --console=plain "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" :androidApp:assembleSwitchRelease -Poc.publicRelease=true
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          # R8 on the full app needs 6g on the 16 GB GitHub-hosted runner.
+          JVM="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+          if [ "$SIGNING_MODE" = "official" ]; then
+            ./gradlew --console=plain "-Dorg.gradle.jvmargs=$JVM" :androidApp:assembleSwitchRelease -Poc.publicRelease=true -PocTestCertSha256="$TEST_CERT_SHA256"
+          else
+            ./gradlew --console=plain "-Dorg.gradle.jvmargs=$JVM" :androidApp:assembleSwitchRelease -Poc.publicRelease=false -PocTestCertSha256="$TEST_CERT_SHA256"
+          fi
 
       - name: Delete the signing file
         if: always()
         run: rm -rf "${{ runner.temp }}/native-key.properties" "${{ runner.temp }}/native-release.jks" "${{ runner.temp }}/oc-firebase"
 
-      - name: Collect the APKs and SHA256SUMS
+      - name: Collect the arm64-v8a APK and SHA256SUMS
         env:
-          NAME: ${{ steps.version.outputs.name }}
+          BUILT_NAME: ${{ steps.version.outputs.built_name }}
           CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/native-release"
           mkdir -p "$out"
           src=native/androidApp/build/outputs/apk/switch/release
-          for abi in arm64-v8a x86_64 universal; do
-            apk="$(find "$src" -maxdepth 1 -name "*-$abi-release.apk" | head -n 1)"
-            if [ -z "$apk" ]; then
-              echo "::error::No $abi APK in $src"
-              exit 1
-            fi
-            cp "$apk" "$out/opencode-mobile-$NAME-$CODE-$abi.apk"
-          done
-          # The R8 mapping stays with the build: a crash from this tag cannot be read without it. It goes into the
-          # workflow artifact only (the draft release attaches the APKs and SHA256SUMS).
+          extra="$(find "$src" -maxdepth 1 \( -name "*-x86_64-release.apk" -o -name "*-universal-release.apk" -o -name "*-armeabi-v7a-release.apk" \) | head -n 1)"
+          if [ -n "$extra" ]; then
+            echo "::error::Release output contains a non-arm64 APK: $extra"
+            exit 1
+          fi
+          apk="$(find "$src" -maxdepth 1 -name "*-arm64-v8a-release.apk" | head -n 1)"
+          if [ -z "$apk" ]; then
+            # When ABI splits are disabled, release is still arm64-only (jniLibs excludes all other ABIs).
+            unsplit="$(find "$src" -maxdepth 1 -name "*-release.apk" ! -name "*-arm64-v8a-*" | head -n 1)"
+            apk="$unsplit"
+          fi
+          if [ -z "$apk" ]; then
+            echo "::error::No arm64-v8a release APK in $src"
+            exit 1
+          fi
+          cp "$apk" "$out/opencode-plus-$BUILT_NAME-$CODE-arm64-v8a.apk"
+          # The R8 mapping is required so a crash from this tag can be read.
           mapping="$(find native/androidApp/build/outputs/mapping -name mapping.txt | head -n 1)"
           if [ -z "$mapping" ]; then
             echo "::error::No R8 mapping.txt under native/androidApp/build/outputs/mapping"
             exit 1
           fi
-          cp "$mapping" "$out/mapping-$NAME-$CODE.txt"
+          cp "$mapping" "$out/mapping-$BUILT_NAME-$CODE.txt"
           (cd "$out" && sha256sum ./*.apk | sed 's# \./# #' > SHA256SUMS)
           cat "$out/SHA256SUMS"
 
@@ -225,17 +302,24 @@ jobs:
 
       - name: Run the identity gate
         env:
-          NAME: ${{ steps.version.outputs.name }}
+          BUILT_NAME: ${{ steps.version.outputs.built_name }}
           CODE: ${{ steps.version.outputs.code }}
+          EXPECTED_CERT: ${{ env.EXPECTED_CERT }}
+          SIGNING_MODE: ${{ env.SIGNING_MODE }}
         run: |
           set -euo pipefail
-          native/tool/release/identity_gate.sh --expect-signer "$PUBLIC_CI_CERT_SHA256" \
-            --version-code "$CODE" --version-name "$NAME" "$RUNNER_TEMP"/native-release/*.apk
+          if [ "$SIGNING_MODE" = "official" ]; then
+            native/tool/release/identity_gate.sh --expect-signer "$PUBLIC_CI_CERT_SHA256" \
+              --version-code "$CODE" --version-name "$BUILT_NAME" --plain-release "$RUNNER_TEMP"/native-release/*.apk
+          else
+            native/tool/release/identity_gate.sh --expect-signer "$EXPECTED_CERT" \
+              --version-code "$CODE" --version-name "$BUILT_NAME" --test-build "$RUNNER_TEMP"/native-release/*.apk
+          fi
 
       - name: Keep the APKs as a workflow artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: native-release-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
+          name: native-release-${{ steps.version.outputs.built_name }}-${{ steps.version.outputs.code }}
           path: ${{ runner.temp }}/native-release/
           retention-days: 90
           if-no-files-found: error
@@ -244,14 +328,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          SIGNING_MODE: ${{ env.SIGNING_MODE }}
+          NAME: ${{ steps.version.outputs.built_name }}
         run: |
           set -euo pipefail
-          files=("$RUNNER_TEMP"/native-release/*.apk "$RUNNER_TEMP/native-release/SHA256SUMS")
+          files=("$RUNNER_TEMP"/native-release/*.apk "$RUNNER_TEMP/native-release/SHA256SUMS" "$RUNNER_TEMP"/native-release/mapping-*.txt)
+          if [ "$SIGNING_MODE" = "official" ]; then
+            title="OpenCode Plus ${TAG#v}"
+          else
+            title="OpenCode Plus ${TAG#v} (test-signed draft)"
+          fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             # Only a draft reaches here (checked above); replace its files with this build's.
             gh release upload "$TAG" "${files[@]}" --clobber
           else
             gh release create "$TAG" "${files[@]}" --verify-tag --draft --latest=false \
-              --title "OpenCode Mobile ${TAG#v}" --notes-file "docs/releases/$TAG.md"
+              --title "$title" --notes-file "docs/releases/$TAG.md"
           fi
-          echo "Draft release $TAG is ready for review. It is not published and not marked latest."
+          echo "Draft release $TAG ($SIGNING_MODE signing) is ready for review. It is not published and not marked latest."

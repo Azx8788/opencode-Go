@@ -148,7 +148,7 @@ class MigrationWiring(
     }
 
     private companion object {
-        const val FLUTTER_PACKAGE = "io.github.eslamasabry.opencode_mobile"
+        const val FLUTTER_PACKAGE = "com.azx8788.opencode.mini"
         const val NAME_WAIT_MS = 5_000L
     }
 }

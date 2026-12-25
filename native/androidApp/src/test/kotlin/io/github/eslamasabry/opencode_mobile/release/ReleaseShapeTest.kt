@@ -41,18 +41,19 @@ class ReleaseShapeTest {
     // ---- E01-S01 ----------------------------------------------------------------------------------------------------
 
     @Test
-    fun `E01-S01 version properties hold the first native release number and a plain 3_x name`() {
+    fun `E01-S01 version properties hold the first native release number and a plain 5_0 name`() {
         val props = Properties().apply { RepoFiles.native("version.properties").inputStream().use(::load) }
-        assertTrue(props.getProperty("versionCode").toInt() >= 10_010, "the first delivered native build is 10010+")
+        assertEquals(2_000_000, props.getProperty("versionCode").toInt(), "the first OpenCode Plus release is 2000000")
+        assertEquals("5.0.0", props.getProperty("versionName"))
         assertTrue(Regex("""[3-9]\.\d+\.\d+""").matches(props.getProperty("versionName")), props.getProperty("versionName"))
     }
 
     @Test
     fun `E01-S01 the switch flavour keeps the Flutter package and the build checks its identity`() {
         val switch = block(build, "create(\"switch\")")
-        assertFalse(switch.contains("applicationIdSuffix"), "switch must install over io.github.eslamasabry.opencode_mobile")
-        assertTrue(build.contains("const val SWITCH_PACKAGE = \"io.github.eslamasabry.opencode_mobile\""))
-        assertTrue(build.contains("const val FIRST_RELEASE_CODE = 10010"))
+        assertFalse(switch.contains("applicationIdSuffix"), "switch carries the owner-chosen package without a suffix")
+        assertTrue(build.contains("const val SWITCH_PACKAGE = \"com.azx8788.opencode.go\""))
+        assertTrue(build.contains("const val FIRST_RELEASE_CODE = 2000000"))
         assertTrue(build.contains("tasks.register<VerifyReleaseIdentity>(\"verifySwitchReleaseIdentity\")"))
         assertTrue(build.contains("every split needs the same one"), "all ABI splits must share the versionCode")
     }
@@ -83,8 +84,9 @@ class ReleaseShapeTest {
         assertTrue(build.contains("Release signing skipped:"), "a clear message when no key is configured")
         // The debug-key proof build is opt-in only and the lineage check stays for every real signer.
         assertTrue(build.contains("providers.gradleProperty(\"ocReleaseDebugSigned\").orNull == \"true\""))
-        assertTrue(build.contains("1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C"))
-        assertTrue(build.contains("842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"))
+        assertTrue(build.contains("6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"), "official lineage is the legacy OpenCode Plus release cert")
+        assertFalse(build.contains("1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C"), "upstream owner key is not our lineage")
+        assertFalse(build.contains("842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"), "upstream CI key is not our lineage")
         assertFalse(build.contains("2D010C2103CB2F78ABAACA690EAD4D45F8003A6C0A02082CD2A2AE62FD18D0EC"), "Legacy CI never signs native")
     }
 
@@ -100,15 +102,32 @@ class ReleaseShapeTest {
     }
 
     @Test
-    fun `E01-S08 ABI splits ship arm64-v8a, x86_64 and a universal APK`() {
+    fun `E01-S08 release ships only arm64-v8a and never x86_64 or a universal APK`() {
         val abi = block(block(build, "splits {"), "abi {")
         assertTrue(abi.contains("reset()"))
-        assertTrue(abi.contains("include(\"arm64-v8a\", \"x86_64\")"))
-        assertTrue(abi.contains("isUniversalApk = true"))
-        // The universal APK is 64-bit only: dependencies' 32-bit copies are dropped from release packaging.
-        assertTrue(build.contains("variant.packaging.jniLibs.excludes.addAll(\"lib/armeabi-v7a/**\", \"lib/x86/**\")"))
-        // Each split APK is checked for its own ABI's native libraries; the universal one for both.
-        assertTrue(build.contains("filter { \"-\$it-\" in apk.name }"))
+        assertTrue(abi.contains("include(\"arm64-v8a\")"))
+        assertFalse(abi.contains("x86_64"), "release splits must not include x86_64")
+        assertTrue(abi.contains("isUniversalApk = false"))
+        assertFalse(abi.contains("isUniversalApk = true"))
+        // Release packaging drops 32-bit AND x86_64 libraries so even an unsplit release APK is arm64-only.
+        assertTrue(build.contains("variant.packaging.jniLibs.excludes.addAll(\"lib/armeabi-v7a/**\", \"lib/x86/**\", \"lib/x86_64/**\")"))
+        // Native library verification always checks arm64-v8a in every APK and refuses an arm64 split with other ABIs.
+        assertTrue(build.contains("val abis = listOf(\"arm64-v8a\")"))
+        assertTrue(build.contains("an arm64-v8a split also carries"))
+    }
+
+    @Test
+    fun `E01-S01 flavors are preview and switch only and branding is OpenCode Plus`() {
+        assertFalse(build.contains("create(\"dev\")"), "the dev flavor is removed")
+        assertFalse(java.io.File(RepoFiles.native("androidApp/src"), "dev").exists())
+        assertFalse(java.io.File(RepoFiles.native("androidApp/src"), "devDebug").exists())
+        val plugin = RepoFiles.text("build-logic/convention/src/main/kotlin/oc/buildlogic/OcAndroidApplicationPlugin.kt")
+        val namespaces = RepoFiles.text("build-logic/convention/src/main/kotlin/oc/buildlogic/Namespaces.kt")
+        assertTrue(plugin.contains("applicationId = Namespaces.GO_APPLICATION_ID"))
+        assertTrue(namespaces.contains("const val GO_APPLICATION_ID = \"com.azx8788.opencode.go\""))
+        assertTrue(namespaces.contains("const val GO_PREVIEW_APPLICATION_ID = \"com.azx8788.opencode.go.preview\""))
+        val label = RepoFiles.native("androidApp/src/switch/res/values/strings.xml").readText()
+        assertTrue(label.contains(">OpenCode Plus</string>"))
     }
 
     @Test
@@ -158,9 +177,14 @@ class ReleaseShapeTest {
         assertTrue(workflow.contains("--draft --latest=false"))
         assertFalse(Regex("""--draft=false|--latest(\s|$)|make_latest:\s*true""").containsMatchIn(workflow))
         assertTrue(workflow.contains("Refusing to touch a published release"))
-        assertTrue(workflow.contains("native/tool/release/identity_gate.sh --expect-signer \"\$PUBLIC_CI_CERT_SHA256\""))
-        assertTrue(workflow.contains("PUBLIC_CI_CERT_SHA256: 842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"))
-        for (abi in listOf("arm64-v8a", "x86_64", "universal")) assertTrue(workflow.contains(abi))
+        assertTrue(workflow.contains("native/tool/release/identity_gate.sh --expect-signer \"$PUBLIC_CI_CERT_SHA256\""))
+        assertTrue(workflow.contains("PUBLIC_CI_CERT_SHA256: 6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"))
+        assertTrue(workflow.contains("opencode-plus-\$BUILT_NAME-\$CODE-arm64-v8a.apk"))
+        assertTrue(workflow.contains("--plain-release"))
+        assertTrue(workflow.contains("--test-build"))
+        assertTrue(workflow.contains("opencode-plus-\$BUILT_NAME-\$CODE-arm64-v8a.apk"))
+        assertTrue(workflow.contains("mapping-\$BUILT_NAME-\$CODE.txt"))
+        assertFalse(workflow.contains("missing+=(FIREBASE_GOOGLE_SERVICES_B64)"), "Firebase secret is optional")
         assertTrue(workflow.contains("SHA256SUMS"))
         assertTrue(workflow.contains("if: always()") && workflow.contains("rm -rf \"\${{ runner.temp }}/native-key.properties\""))
     }
@@ -185,7 +209,7 @@ class ReleaseShapeTest {
     fun `E01-S05 the release script is dry-run by default and only --go tags or pushes`() {
         val release = RepoFiles.rootText("scripts/native-release.sh")
         assertTrue(release.contains("GO=false"), "the default never commits, tags or pushes")
-        assertTrue(release.contains("readonly RELEASE_BRANCH=\"master\""))
+        assertTrue(release.contains("readonly RELEASE_BRANCH=\"main\""))
         assertTrue(release.contains("git status --porcelain=v1 --untracked-files=all"))
         // Lines that only PRINT (`say "  would run   git tag ..."`, the dry-run block) write nothing; a real git call does.
         val beforeGo =

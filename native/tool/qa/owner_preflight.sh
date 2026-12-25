@@ -18,9 +18,9 @@
 # Exit: 0 every check passed, 1 refused (stop: do not install), 2 could not run.
 set -uo pipefail
 
-readonly PKG="io.github.eslamasabry.opencode_mobile"
-readonly OWNER_LOCAL="1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C"
-readonly PUBLIC_CI="842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"
+readonly PKG="com.azx8788.opencode.go"
+readonly TEST_SIGNER="FDEB941FD30E315FAAFCDFD1C2CAC376D34A65592EC099B6EEDD65358168A134"
+readonly PUBLIC_CI="6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"
 
 usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
 cannot() { echo "owner preflight: cannot run: $*" >&2; exit 2; }
@@ -42,8 +42,8 @@ done
 [[ -n "$expect" ]] || cannot "--expect-signer <SHA-256> is required (the lineage the phone should hold; never guessed)"
 expect="$(tr -d ':[:space:]' <<<"$expect" | tr '[:lower:]' '[:upper:]')"
 [[ "$expect" =~ ^[0-9A-F]{64}$ ]] || cannot "--expect-signer is not a SHA-256 fingerprint"
-[[ "$expect" == "$OWNER_LOCAL" || "$expect" == "$PUBLIC_CI" ]] ||
-  refuse "--expect-signer is not a live lineage (Owner local 1DE5BF08…, Public CI 842284B2…)"
+[[ "$expect" == "$TEST_SIGNER" || "$expect" == "$PUBLIC_CI" ]] ||
+  refuse "--expect-signer is not a live lineage (Official release 6EF379E5…, Test signer FDEB941F…)"
 [[ "$min_free_mb" =~ ^[0-9]+$ ]] || cannot "--min-free-mb is not a number"
 [[ -z "$new_apk" || -f "$new_apk" ]] || cannot "no APK at $new_apk"
 

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asFlow
 internal const val PKG = "io.github.eslamasabry.opencode_mobile"
 internal const val SIGNER = "AA11"
 internal const val GOOD_HASH = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-private const val DL = "https://github.com/Eslamasabry/opencode-mobile-next/releases/download/v2.2.0%2B58"
+private const val DL = "https://github.com/Azx8788/opencode-Go/releases/download/v2.2.0%2B58"
 
 internal fun releaseJson(
     tag: String = "v2.2.0+58",
@@ -21,7 +21,7 @@ internal fun releaseJson(
 ): String =
     """
     {"tag_name":"$tag","draft":$draft,"prerelease":$prerelease,"body":${quote(body)},
-     "html_url":"https://github.com/Eslamasabry/opencode-mobile-next/releases/tag/$tag",
+     "html_url":"https://github.com/Azx8788/opencode-Go/releases/tag/$tag",
      "assets":[
        {"name":"opencode-mobile-2.2.0-arm64-v8a.apk","browser_download_url":"$DL/opencode-mobile-2.2.0-arm64-v8a.apk","size":2000},
        {"name":"opencode-mobile-2.2.0-armeabi-v7a.apk","browser_download_url":"$DL/opencode-mobile-2.2.0-armeabi-v7a.apk","size":1900},

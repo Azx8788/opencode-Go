@@ -16,11 +16,11 @@ pass=0 fail=0 failed=()
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/oc-release-test.XXXXXX")"
 trap 'rm -rf "$TMP_ROOT"' EXIT
 
-OWNER="1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C"
-PUBLIC="842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"
+OWNER="FDEB941FD30E315FAAFCDFD1C2CAC376D34A65592EC099B6EEDD65358168A134"
+PUBLIC="6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"
 LEGACY="2D010C2103CB2F78ABAACA690EAD4D45F8003A6C0A02082CD2A2AE62FD18D0EC"
 DEBUG="$(printf 'AB%.0s' {1..32})"
-PKG="io.github.eslamasabry.opencode_mobile"
+PKG="com.azx8788.opencode.go"
 
 # expect <name> <exit code> <command...>: runs the command, output in $OUT.
 expect() {
@@ -74,52 +74,52 @@ GATE="$NATIVE/tool/release/identity_gate.sh"
 A="$TMP_ROOT/apks"; mkdir -p "$A"
 
 # ---- identity gate (E01-S01) ------------------------------------------------------------------------------------------
-apk "$A/arm.apk" "$PKG" 10010 3.0.0 "$PUBLIC"
-apk "$A/x86.apk" "$PKG" 10010 3.0.0 "$PUBLIC"
-apk "$A/uni.apk" "$PKG" 10010 3.0.0 "$PUBLIC"
-expect "E01-S01 gate passes three matching APKs" 0 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0 "$A/arm.apk" "$A/x86.apk" "$A/uni.apk"
+apk "$A/arm.apk" "$PKG" 2000000 3.0.0 "$PUBLIC"
+apk "$A/x86.apk" "$PKG" 2000000 3.0.0 "$PUBLIC"
+apk "$A/uni.apk" "$PKG" 2000000 3.0.0 "$PUBLIC"
+expect "E01-S01 gate passes three matching APKs" 0 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0 "$A/arm.apk" "$A/x86.apk" "$A/uni.apk"
 check "E01-S01 gate names each passing APK" has "ok      uni.apk"
-expect "E01-S01 gate accepts a lower-case colon fingerprint" 0 "$GATE" --expect-signer "$(sed 's/../&:/g; s/:$//' <<<"$PUBLIC" | tr 'A-F' 'a-f')" --version-code 10010 --version-name 3.0.0 "$A/arm.apk"
-expect "E01-S01 gate requires --expect-signer" 2 "$GATE" --version-code 10010 --version-name 3.0.0 "$A/arm.apk"
-expect "E01-S01 gate refuses the Legacy CI lineage as the expectation" 1 "$GATE" --expect-signer "$LEGACY" --version-code 10010 --version-name 3.0.0 "$A/arm.apk"
-expect "E01-S01 gate refuses an unknown (debug) expectation" 1 "$GATE" --expect-signer "$DEBUG" --version-code 10010 --version-name 3.0.0 "$A/arm.apk"
-expect "E01-S01 gate refuses the other lineage" 1 "$GATE" --expect-signer "$OWNER" --version-code 10010 --version-name 3.0.0 "$A/arm.apk"
+expect "E01-S01 gate accepts a lower-case colon fingerprint" 0 "$GATE" --expect-signer "$(sed 's/../&:/g; s/:$//' <<<"$PUBLIC" | tr 'A-F' 'a-f')" --version-code 2000000 --version-name 3.0.0 "$A/arm.apk"
+expect "E01-S01 gate requires --expect-signer" 2 "$GATE" --version-code 2000000 --version-name 3.0.0 "$A/arm.apk"
+expect "E01-S01 gate refuses the Legacy CI lineage as the expectation" 1 "$GATE" --expect-signer "$LEGACY" --version-code 2000000 --version-name 3.0.0 "$A/arm.apk"
+expect "E01-S01 gate refuses an unknown (debug) expectation" 1 "$GATE" --expect-signer "$DEBUG" --version-code 2000000 --version-name 3.0.0 "$A/arm.apk"
+expect "E01-S01 gate refuses the other lineage" 1 "$GATE" --expect-signer "$OWNER" --version-code 2000000 --version-name 3.0.0 "$A/arm.apk"
 check "E01-S01 the refusal names the signer mismatch" has "is not the expected lineage"
-apk "$A/v2only.apk" "$PKG" 10010 3.0.0 "$PUBLIC"; touch "$A/v2only.apk.v2"
-expect "E01-S01 gate reads apksigner's V2/V3 signer lines (no v1 signature)" 0 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0 "$A/v2only.apk"
-apk "$A/v2dbg.apk" "$PKG" 10010 3.0.0 "$DEBUG"; touch "$A/v2dbg.apk.v2"
-expect "E01-S01 gate refuses a V2-only debug signer" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0 "$A/v2dbg.apk"
-apk "$A/two.apk" "$PKG" 10010 3.0.0 "$PUBLIC" "$OWNER"
-expect "E01-S01 gate refuses two signers" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0 "$A/two.apk"
+apk "$A/v2only.apk" "$PKG" 2000000 3.0.0 "$PUBLIC"; touch "$A/v2only.apk.v2"
+expect "E01-S01 gate reads apksigner's V2/V3 signer lines (no v1 signature)" 0 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0 "$A/v2only.apk"
+apk "$A/v2dbg.apk" "$PKG" 2000000 3.0.0 "$DEBUG"; touch "$A/v2dbg.apk.v2"
+expect "E01-S01 gate refuses a V2-only debug signer" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0 "$A/v2dbg.apk"
+apk "$A/two.apk" "$PKG" 2000000 3.0.0 "$PUBLIC" "$OWNER"
+expect "E01-S01 gate refuses two signers" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0 "$A/two.apk"
 check "E01-S01 the refusal counts the signers" has "printed 2 signers"
-apk "$A/dbg.apk" "$PKG" 10010 3.0.0 "$DEBUG"
-expect "E01-S01 gate refuses a debug-signed APK" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0 "$A/dbg.apk"
-apk "$A/unsigned.apk" "$PKG" 10010 3.0.0 "$PUBLIC"; touch "$A/unsigned.apk.broken"
-expect "E01-S01 gate refuses an APK apksigner cannot verify" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0 "$A/unsigned.apk"
-apk "$A/preview.apk" "$PKG.native" 10010 3.0.0 "$PUBLIC"
-expect "E01-S01 gate refuses the preview package" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0 "$A/preview.apk"
-apk "$A/low.apk" "$PKG" 10004 3.0.0 "$PUBLIC"
-expect "E01-S01 gate refuses a versionCode below 10010" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10004 --version-name 3.0.0 "$A/low.apk"
-expect "E01-S01 gate refuses a versionCode other than expected" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10020 --version-name 3.0.0 "$A/arm.apk"
-apk "$A/dev.apk" "$PKG" 10010 3.0.0-dev "$PUBLIC"
-expect "E01-S01 gate refuses a suffixed versionName" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0-dev "$A/dev.apk"
-apk "$A/odd.apk" "$PKG" 10011 3.0.0 "$PUBLIC"
-expect "E01-S01 gate refuses splits with different versionCodes" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 10010 --version-name 3.0.0 "$A/arm.apk" "$A/odd.apk"
+apk "$A/dbg.apk" "$PKG" 2000000 3.0.0 "$DEBUG"
+expect "E01-S01 gate refuses a debug-signed APK" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0 "$A/dbg.apk"
+apk "$A/unsigned.apk" "$PKG" 2000000 3.0.0 "$PUBLIC"; touch "$A/unsigned.apk.broken"
+expect "E01-S01 gate refuses an APK apksigner cannot verify" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0 "$A/unsigned.apk"
+apk "$A/preview.apk" "$PKG.native" 2000000 3.0.0 "$PUBLIC"
+expect "E01-S01 gate refuses the preview package" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0 "$A/preview.apk"
+apk "$A/low.apk" "$PKG" 1999999 3.0.0 "$PUBLIC"
+expect "E01-S01 gate refuses a versionCode below 2000000" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 1999999 --version-name 3.0.0 "$A/low.apk"
+expect "E01-S01 gate refuses a versionCode other than expected" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 2000020 --version-name 3.0.0 "$A/arm.apk"
+apk "$A/dev.apk" "$PKG" 2000000 3.0.0-dev "$PUBLIC"
+expect "E01-S01 gate refuses a suffixed versionName" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0-dev "$A/dev.apk"
+apk "$A/odd.apk" "$PKG" 2000001 3.0.0 "$PUBLIC"
+expect "E01-S01 gate refuses splits with different versionCodes" 1 "$GATE" --expect-signer "$PUBLIC" --version-code 2000000 --version-name 3.0.0 "$A/arm.apk" "$A/odd.apk"
 check "E01-S01 the refusal names the versionCode split" has "different versionCodes"
 expect "E01-S01 gate reads version.properties by default" 1 "$GATE" --expect-signer "$PUBLIC" "$A/dev.apk"
 
 # Version names (2026-11-17): the public release carries the plain name, a build that is not the public release carries
 # <name>-test.<build> and never counts as the public version.
-apk "$A/test.apk" "$PKG" 10081 3.0.1-test.10081 "$OWNER"
-expect "V301 gate passes a test build carrying -test.<its build>" 0 "$GATE" --test-build --expect-signer "$OWNER" --version-code 10081 --version-name 3.0.1-test.10081 "$A/test.apk"
-expect "V301 gate refuses a test build as a public release" 1 "$GATE" --expect-signer "$OWNER" --version-code 10081 --version-name 3.0.1-test.10081 "$A/test.apk"
+apk "$A/test.apk" "$PKG" 2000081 3.0.1-test.2000081 "$OWNER"
+expect "V301 gate passes a test build carrying -test.<its build>" 0 "$GATE" --test-build --expect-signer "$OWNER" --version-code 2000081 --version-name 3.0.1-test.2000081 "$A/test.apk"
+expect "V301 gate refuses a test build as a public release" 1 "$GATE" --expect-signer "$OWNER" --version-code 2000081 --version-name 3.0.1-test.2000081 "$A/test.apk"
 check "V301 the refusal says a public release never carries -test" has "a public release never carries -test"
-apk "$A/plain301.apk" "$PKG" 10080 3.0.1 "$PUBLIC"
-expect "V301 gate refuses the plain name on a test build" 1 "$GATE" --test-build --expect-signer "$PUBLIC" --version-code 10080 --version-name 3.0.1 "$A/plain301.apk"
-expect "V301 gate passes the plain name on the public release" 0 "$GATE" --plain-release --expect-signer "$PUBLIC" --version-code 10080 --version-name 3.0.1 "$A/plain301.apk"
-apk "$A/test-other.apk" "$PKG" 10081 3.0.1-test.10070 "$OWNER"
-expect "V301 gate refuses a test name that names another build" 1 "$GATE" --test-build --expect-signer "$OWNER" --version-code 10081 --version-name 3.0.1-test.10070 "$A/test-other.apk"
-check "V301 the refusal names the build the name must carry" has "is not X.Y.Z-test.10081"
+apk "$A/plain301.apk" "$PKG" 2000080 3.0.1 "$PUBLIC"
+expect "V301 gate refuses the plain name on a test build" 1 "$GATE" --test-build --expect-signer "$PUBLIC" --version-code 2000080 --version-name 3.0.1 "$A/plain301.apk"
+expect "V301 gate passes the plain name on the public release" 0 "$GATE" --plain-release --expect-signer "$PUBLIC" --version-code 2000080 --version-name 3.0.1 "$A/plain301.apk"
+apk "$A/test-other.apk" "$PKG" 2000081 3.0.1-test.2000070 "$OWNER"
+expect "V301 gate refuses a test name that names another build" 1 "$GATE" --test-build --expect-signer "$OWNER" --version-code 2000081 --version-name 3.0.1-test.2000070 "$A/test-other.apk"
+check "V301 the refusal names the build the name must carry" has "is not X.Y.Z-test.2000081"
 
 # ---- kept classes on the built APK (E01-S08) --------------------------------------------------------------------------
 KEPT="$NATIVE/tool/release/kept_classes_check.sh"
@@ -162,10 +162,10 @@ case "$1" in
   shell)
     shift
     case "$*" in
-      "pm path io.github.eslamasabry.opencode_mobile") [[ -f "$PHONE/base.apk" ]] && printf 'package:/data/app/~~x/io.github.eslamasabry.opencode_mobile-1/base.apk\r\n' ;;
-      "dumpsys package io.github.eslamasabry.opencode_mobile") printf '    versionCode=%s minSdk=26 targetSdk=36\n    versionName=%s\n' "$(cat "$PHONE/code")" "$(cat "$PHONE/name")" ;;
+      "pm path com.azx8788.opencode.go") [[ -f "$PHONE/base.apk" ]] && printf 'package:/data/app/~~x/com.azx8788.opencode.go-1/base.apk\r\n' ;;
+      "dumpsys package com.azx8788.opencode.go") printf '    versionCode=%s minSdk=26 targetSdk=36\n    versionName=%s\n' "$(cat "$PHONE/code")" "$(cat "$PHONE/name")" ;;
       "df -k /data") printf 'Filesystem 1K-blocks Used Available Use%% Mounted on\n/dev/block/dm-5 100000000 50000000 %s 50%% /data\n' "$(cat "$PHONE/free_kb")" ;;
-      "dumpsys diskstats") printf 'Package Names: ["com.other","io.github.eslamasabry.opencode_mobile"]\nApp Sizes: [1,2]\nApp Data Sizes: [10,3221225472]\n' ;;
+      "dumpsys diskstats") printf 'Package Names: ["com.other","com.azx8788.opencode.go"]\nApp Sizes: [1,2]\nApp Data Sizes: [10,3221225472]\n' ;;
       *) echo "unexpected shell command: $*" >&2; exit 9 ;;
     esac ;;
   *) echo "unexpected adb command: $*" >&2; exit 9 ;;
@@ -200,9 +200,9 @@ expect "E00-S16 preflight stops with two devices" 1 "$PRE" --expect-signer "$OWN
 expect "E00-S16 preflight takes --serial with two devices" 0 "$PRE" --expect-signer "$OWNER" --serial B
 expect "E00-S16 preflight refuses a non-lineage expectation" 1 "$PRE" --expect-signer "$DEBUG"
 phone "$OWNER" 4610
-apk "$A/new-owner.apk" "$PKG" 10010 3.0.0 "$OWNER"
+apk "$A/new-owner.apk" "$PKG" 2000000 3.0.0 "$OWNER"
 expect "E00-S16 preflight accepts a newer same-signer APK" 0 "$PRE" --expect-signer "$OWNER" --apk "$A/new-owner.apk"
-phone "$OWNER" 20000
+phone "$OWNER" 2000001
 expect "E00-S16 preflight refuses an APK that is not newer" 1 "$PRE" --expect-signer "$OWNER" --apk "$A/new-owner.apk"
 phone "$OWNER" 4610
 expect "E00-S16 preflight refuses an APK of another lineage" 1 "$PRE" --expect-signer "$OWNER" --apk "$A/arm.apk"
@@ -212,9 +212,9 @@ expect "E00-S16 preflight refuses an APK of another lineage" 1 "$PRE" --expect-s
 new_release_repo() {
   local d="$TMP_ROOT/rel$RANDOM$RANDOM" origin
   origin="$d-origin.git"
-  git init -q --bare -b master "$origin"
+  git init -q --bare -b main "$origin"
   mkdir -p "$d/scripts" "$d/native/tool/release" "$d/docs/releases" && cd "$d" || exit 1
-  git init -q -b master .
+  git init -q -b main .
   git config user.name "Test Bot"; git config user.email "12345+bot@users.noreply.github.com"; git config commit.gpgsign false
   cp "$ROOT/scripts/native-release.sh" scripts/
   mkdir -p native/tool/qa native/engine/agents/pins
@@ -238,10 +238,10 @@ PINS
   cp "$NATIVE/tool/version_code.sh" native/tool/; cp -r "$NATIVE/tool/lib" native/tool/lib
   cp "$NATIVE/tool/release/identity_gate.sh" native/tool/release/
   mkdir -p native/tool/ci && cp "$NATIVE/tool/ci/release_verdict.py" native/tool/ci/
-  printf 'versionName=%s\nversionCode=10010\n' "${1:-3.0.0}" >native/version.properties
-  printf '# Build numbers\n\n## Ledger\n\n| versionCode | kind | date | for |\n|---|---|---|---|\n| 10010 | release | 2026-11-07 | first |\n' >native/BUILD_NUMBERS.md
+  printf 'versionName=%s\nversionCode=2000000\n' "${1:-3.0.0}" >native/version.properties
+  printf '# Build numbers\n\n## Ledger\n\n| versionCode | kind | date | for |\n|---|---|---|---|\n| 2000000 | release | 2026-11-07 | first |\n' >native/BUILD_NUMBERS.md
   git add -A && git commit -q -m "base [skip ci]"
-  git remote add origin "$origin" && git push -q origin master 2>/dev/null
+  git remote add origin "$origin" && git push -q origin main 2>/dev/null
   echo "$d"
 }
 # The two proofs a release needs for HEAD (native/tool/ci/release_verdict.py, native/tool/qa/release_smoke.py): a fake `gh`
@@ -262,7 +262,7 @@ mkdir -p "$OC_SMOKE_RESULT_DIR"
 pass_smoke() { # pass_smoke <repo> [versionCode]
   local sha; sha="$(git -C "$1" rev-parse HEAD)"
   printf '{"commit":"%s","version_code":%s,"device_model":"Test Phone","time_utc":"2026-01-01T00:00:00Z","pass":true,"checks":{"a":{"pass":true},"b":{"pass":true},"c":{"pass":true},"d":{"pass":true}}}' \
-    "$sha" "${2:-10010}" >"$OC_SMOKE_RESULT_DIR/smoke-$sha.json"
+    "$sha" "${2:-2000000}" >"$OC_SMOKE_RESULT_DIR/smoke-$sha.json"
 }
 REL_TRAILER_CHECK() { [[ "$(git -C "$R" rev-list --count HEAD)" == 1 && -z "$(git -C "$R" tag)" && -z "$(git -C "$R" status --porcelain)" ]]; }
 
@@ -281,8 +281,8 @@ pass_smoke "$R"
 expect "E01-S05 a dry run passes and prints the GO checklist" 0 bash "$R/scripts/native-release.sh" --no-build
 check "E01-S05 the dry run names the CI run it used" has "ci verdict  PASS, run 7"
 check "E01-S05 the dry run says it is one" has "DRY RUN (nothing is committed, tagged, pushed or published)"
-check "E01-S05 the dry run shows the +10 version" has "the release takes 3.0.0+10020"
-check "E01-S05 the GO checklist is printed" has "GO checklist for v3.0.0+10020"
+check "E01-S05 the dry run shows the +10 version" has "the release takes 3.0.0+2000010"
+check "E01-S05 the GO checklist is printed" has "GO checklist for v3.0.0+2000010"
 check "E01-S05 the dry run commits, tags and writes nothing" REL_TRAILER_CHECK
 check "E01-S05 the dry run leaves origin without a tag" bash -c "[[ -z \"\$(git -C '$R' ls-remote --tags origin)\" ]]"
 # Level 2 smoke (a-h + logcat gate): a file that lists its required checks must pass every one of them, and a run that
@@ -291,7 +291,7 @@ l2_smoke() { # l2_smoke <repo> <failed check or ""> <logcat_clean true|false>
   python3 -I -c 'import json, sys
 sha, out, failed, clean = sys.argv[1:5]
 checks = {k: {"name": k, "pass": k != failed, "note": ""} for k in "abcdefgh"}
-json.dump({"commit": sha, "version_code": 10010, "device_model": "Test Phone", "time_utc": "2026-01-01T00:00:00Z",
+json.dump({"commit": sha, "version_code": 2000000, "device_model": "Test Phone", "time_utc": "2026-01-01T00:00:00Z",
            "checks": checks, "required_checks": list("abcdefgh"), "logcat_clean": clean == "true",
            "pass": clean == "true" and not failed}, open(out, "w"))' \
     "$(git -C "$1" rev-parse HEAD)" "$OC_SMOKE_RESULT_DIR/smoke-$(git -C "$1" rev-parse HEAD).json" "$2" "$3"
@@ -318,16 +318,16 @@ OC_FAKE_LANE=fast expect "B-CI-301 a non-candidate PASS is refused as a release 
 check "B-CI-301 the refusal names the candidate lane" has "no complete candidate lane run"
 
 git -C "$R" checkout -q -b feature
-expect "E01-S05 refuses off master" 1 bash "$R/scripts/native-release.sh" --no-build
-check "E01-S05 the refusal names master" has "start on master only"
-git -C "$R" checkout -q master
+expect "E01-S05 refuses off main" 1 bash "$R/scripts/native-release.sh" --no-build
+check "E01-S05 the refusal names main" has "start on main only"
+git -C "$R" checkout -q main
 echo x >"$R/untracked.txt"
 expect "E01-S05 refuses an untracked file" 1 bash "$R/scripts/native-release.sh" --no-build
 rm -f "$R/untracked.txt"
 git -C "$R" commit -q --allow-empty -m "ahead [skip ci]"
-expect "E01-S05 refuses master ahead of origin" 1 bash "$R/scripts/native-release.sh" --no-build
+expect "E01-S05 refuses main ahead of origin" 1 bash "$R/scripts/native-release.sh" --no-build
 check "E01-S05 the refusal says not synchronized" has "is not synchronized"
-git -C "$R" reset -q --hard origin/master
+git -C "$R" reset -q --hard origin/main
 
 expect "E01-S05 --go never skips the build" 1 bash "$R/scripts/native-release.sh" --go --no-build
 expect "E01-S05 --go without a key file is refused" 1 env OC_KEY_PROPERTIES="$TMP_ROOT/none.properties" bash "$R/scripts/native-release.sh" --go
@@ -335,7 +335,7 @@ check "E01-S05 a refused --go commits, tags and writes nothing" REL_TRAILER_CHEC
 KEYP="$TMP_ROOT/key.properties"
 printf 'storeFile=/nowhere/k.jks\nstorePassword=x\nkeyAlias=x\nkeyPassword=x\n' >"$KEYP"
 expect "E01-S05 --go without release notes is refused" 1 env OC_KEY_PROPERTIES="$KEYP" bash "$R/scripts/native-release.sh" --go
-check "E01-S05 the refusal names the notes file" has "docs/releases/v3.0.0+10020.md"
+check "E01-S05 the refusal names the notes file" has "docs/releases/v3.0.0+2000010.md"
 check "E01-S05 a refused --go still writes nothing" REL_TRAILER_CHECK
 expect "E01-S05 an unknown lineage cannot run" 2 bash "$R/scripts/native-release.sh" --lineage legacy --no-build
 
@@ -368,8 +368,8 @@ expect "V301 the same on the remote only" 1 bash "$R/scripts/native-release.sh" 
 check "V301 the remote tag is named too" has "already published as v3.0.0+10005"
 expect "V301 --go refuses it too and tags nothing new" 1 env OC_KEY_PROPERTIES="$KEYP" bash "$R/scripts/native-release.sh" --go
 check "V301 --go left no commit" bash -c "[[ \"\$(git -C '$R' rev-list --count HEAD)\" == 1 ]]"
-printf 'versionName=3.0.1\nversionCode=10010\n' >"$R/native/version.properties"
-git -C "$R" commit -q -am "next name [skip ci]" && git -C "$R" push -q origin master
+printf 'versionName=3.0.1\nversionCode=2000000\n' >"$R/native/version.properties"
+git -C "$R" commit -q -am "next name [skip ci]" && git -C "$R" push -q origin main
 pass_smoke "$R"
 expect "V301 a new name passes beside the old tag" 0 bash "$R/scripts/native-release.sh" --no-build
 check "V301 the dry run says the APKs carry the plain name" has "name        3.0.1 (public release"

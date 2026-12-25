@@ -1,6 +1,6 @@
 # CI for the native Kotlin/Compose app under native/: compile, desktop tests (sharded) and an APK (the benchmark
 # build type, preview-signed, no other secrets). Commits carry [skip ci], so the usual path is workflow_dispatch or a
-# push to native/screens-merge* / native/ci-* branches. Phone APKs stay signed locally.
+# push to main / native/reboot / native/ci-* branches. All jobs run on GitHub-hosted ubuntu-latest.
 #
 # Lanes (native/tool/ci/LANES.md):
 #   fast    default for a manual dispatch. Compile + desktop tests of the modules changed against `base` (and their
@@ -23,13 +23,13 @@ on:
       base:
         description: Branch the fast lane diffs against to pick the changed modules
         type: string
-        default: native/screens-merge41
+        default: native/reboot
       tasks:
         description: Optional Gradle tasks (e.g. ":ui:kit:desktopTest"); when set, only these run instead of the shards
         type: string
         default: ""
       apk:
-        description: "Upload the preview APK as an artifact (about 100 MB; default off to save GitHub egress and storage). For someone without a build machine; owner and interim builds come from the build server. master, tags and apk_only always upload."
+        description: "Upload the preview APK as an artifact (about 100 MB; default off to save GitHub egress and storage). For someone without a build machine; owner and interim builds come from the build server. main, native/reboot, tags and apk_only always upload."
         type: boolean
         default: false
       apk_only:
@@ -45,16 +45,17 @@ on:
         type: boolean
         default: true
       runner:
-        description: "self: the always-warm oc-native runner (falls back to GitHub-hosted when it is offline). github: force GitHub-hosted runners"
+        description: "GitHub-hosted runner (always ubuntu-latest on Azx8788/opencode-Go)"
         type: choice
-        options: [self, github]
-        default: self
+        options: [github]
+        default: github
   push:
     branches:
-      - "native/screens-merge*"
+      - "main"
+      - "native/reboot"
       - "native/ci-*"
   schedule:
-    # Keep master's shared Gradle cache warm for all work branches (GitHub scopes default-branch caches repo-wide).
+    # Keep main / native/reboot's shared Gradle cache warm (GitHub scopes default-branch caches repo-wide).
     - cron: "0 3 * * *"
 
 permissions:
@@ -97,28 +98,10 @@ jobs:
     steps:
       - name: Pick the runner
         id: pick
-        env:
-          EVENT: ${{ github.event_name }}
-          CHOICE: ${{ inputs.runner || 'self' }}
-          REPO: ${{ github.repository }}
-          REF: ${{ github.ref_name }}
-          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN || github.token }}
         run: |
-          hosted='["ubuntu-latest"]'; self='["self-hosted","linux","x64","oc-native"]'; runs_on="$hosted"; why=""
-          if [ "$EVENT" != workflow_dispatch ] && [ "$EVENT" != push ]; then why="event $EVENT is never allowed on the self-hosted runner"
-          elif [ "$REPO" != Eslamasabry/opencode-mobile-next ]; then why="not the main repository"
-          elif [ "$REF" != native/next ] && [ "${REF#native/screens-merge}" = "$REF" ] && [ "$REF" != master ]; then why="branch $REF is not native/next, native/screens-merge* or master"
-          elif [ "$CHOICE" = github ]; then why="runner=github requested"
-          else
-            # Listing runners needs repository administration read, which only RUNNER_STATUS_TOKEN has; the workflow token
-            # gets a 403 and then we trust the runner (the dispatcher checks it locally with tool/ci/dispatch.sh).
-            if json="$(gh api "repos/$REPO/actions/runners" --jq '[.runners[] | select(.status=="online" and ([.labels[].name] | index("oc-native")))] | length' 2>/dev/null)"; then
-              if [ "$json" -ge 1 ]; then runs_on="$self"; why="$json oc-native runner(s) online"
-              else why="no oc-native runner online"; fi
-            else runs_on="$self"; why="runner status not readable with this token; assuming online"; fi
-          fi
-          echo "runs_on=$runs_on" >> "$GITHUB_OUTPUT"
-          echo "### Runner: \`$runs_on\` ($why)" >> "$GITHUB_STEP_SUMMARY"
+          # Owner rule (Phase 1 CI): GitHub-hosted runners only; no oc-native self-hosted machine exists here.
+          echo 'runs_on=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          echo "### Runner: \`[\"ubuntu-latest\"]\` (GitHub-hosted only on this repository)" >> "$GITHUB_STEP_SUMMARY"
 
   plan:
     name: plan
@@ -169,19 +152,19 @@ jobs:
         if: ${{ inputs.lane == 'fast' }}
         working-directory: .
         env:
-          BASE: ${{ inputs.base || 'native/screens-merge41' }}
+          BASE: ${{ inputs.base || 'native/reboot' }}
           BRANCH: ${{ github.ref_name }}
         run: |
-          git fetch --no-tags origin +refs/heads/native/glass-next:refs/remotes/origin/native/glass-next || true
+          git fetch --no-tags origin +refs/heads/native/reboot:refs/remotes/origin/native/reboot || true
           if printf '%s' "$BASE" | grep -Eq '^[0-9a-f]{7,40}$'; then ref="$BASE"; else
             ref="origin/$BASE"; git rev-parse --verify -q "$ref^{commit}" >/dev/null || git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE" || true
           fi
-          bash native/tool/ci/base_check.sh "$ref" origin/native/glass-next "$BRANCH" || [ $? = 2 ]
+          bash native/tool/ci/base_check.sh "$ref" origin/native/reboot "$BRANCH" || [ $? = 2 ]
       - name: Pick the lane and the modules
         id: p
         env:
           LANE: ${{ inputs.lane || 'full' }}
-          BASE: ${{ inputs.base || 'native/screens-merge41' }}
+          BASE: ${{ inputs.base || 'native/reboot' }}
           BRANCH: ${{ github.ref_name }}
         run: |
           out=ALL; ref=""
@@ -208,7 +191,7 @@ jobs:
           run_apk=true
           if [ "$LANE" = fast ] && [ "$mode" = list ] && [ -n "$ref" ]; then
             case "$BRANCH" in
-              master|native/glass-next|native/next|native/screens-merge*|native/merge-proof-*|native/rf-merge-proof-*) ;;
+              main|native/reboot|native/next|native/merge-proof-*|native/rf-merge-proof-*) ;;
               *)
                 if ! git diff --name-only "$ref"...HEAD -- . 2>/dev/null | grep -qE '^native/(androidApp/|benchmark/|build-logic/|gradle/|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|version\.properties$|.*/AndroidManifest\.xml$|.*/res/|.*/assets/|.*proguard|.*consumer-rules\.pro$)'; then
                   run_apk=false
@@ -243,7 +226,7 @@ jobs:
         with:
           name: report-candidate-plan
           path: native/reports/candidate-plan.json
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 14 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 14 || 3 }}
           if-no-files-found: error
 
   compile:
@@ -251,7 +234,7 @@ jobs:
     needs: [where, plan]
     if: ${{ needs.plan.result == 'success' }}
     # On work branches this job never fails by itself (every shard still reports); the summary job's verdict reds the run.
-    continue-on-error: ${{ github.ref_name != 'native/next' && !startsWith(github.ref_name, 'native/screens-merge') && github.ref_name != 'master' }}
+    continue-on-error: false
     runs-on: ${{ fromJSON(needs.where.outputs.runs_on) }}
     timeout-minutes: 30
     steps:
@@ -296,7 +279,7 @@ jobs:
         with:
           name: report-compile
           path: native/reports/compile.json
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
 
   test:
@@ -304,7 +287,7 @@ jobs:
     needs: [where, plan]
     if: ${{ needs.plan.result == 'success' }}
     # On work branches this job never fails by itself (every shard still reports); the summary job's verdict reds the run.
-    continue-on-error: ${{ github.ref_name != 'native/next' && !startsWith(github.ref_name, 'native/screens-merge') && github.ref_name != 'master' }}
+    continue-on-error: false
     runs-on: ${{ fromJSON(needs.where.outputs.runs_on) }}
     timeout-minutes: ${{ needs.plan.outputs.lane == 'candidate' && 90 || 45 }}
     strategy:
@@ -408,7 +391,7 @@ jobs:
         with:
           name: report-test-${{ matrix.shard }}
           path: native/reports/report-*.json
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 14 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 14 || 3 }}
           if-no-files-found: ignore
       - name: Upload JUnit XML test reports
         if: always()
@@ -416,7 +399,7 @@ jobs:
         with:
           name: test-reports-${{ matrix.shard }}
           path: native/**/build/test-results/**/*.xml
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 5 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 5 || 3 }}
           if-no-files-found: ignore
       - name: Upload HTML test reports on failure
         if: ${{ steps.gradle.outcome == 'failure' }}
@@ -424,7 +407,7 @@ jobs:
         with:
           name: test-reports-html-${{ matrix.shard }}
           path: native/**/build/reports/tests/
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
 
   record:
@@ -432,7 +415,7 @@ jobs:
     needs: where
     if: ${{ inputs.lane == 'goldens' && inputs.tasks == '' && !inputs.apk_only }}
     # On work branches this job never fails by itself (every shard still reports); the summary job's verdict reds the run.
-    continue-on-error: ${{ github.ref_name != 'native/next' && !startsWith(github.ref_name, 'native/screens-merge') && github.ref_name != 'master' }}
+    continue-on-error: false
     runs-on: ${{ fromJSON(needs.where.outputs.runs_on) }}
     timeout-minutes: 45
     steps:
@@ -469,7 +452,7 @@ jobs:
         with:
           name: ci-goldens
           path: native/reports/ci-goldens.tgz
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 14 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 14 || 3 }}
           if-no-files-found: error
       - name: Verdict inputs in the log (read back when GitHub refuses artifact downloads)
         if: always()
@@ -479,7 +462,7 @@ jobs:
         with:
           name: report-record
           path: native/reports/record.json
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
 
   apk:
@@ -487,7 +470,7 @@ jobs:
     needs: [where, plan]
     if: ${{ always() && needs.where.result == 'success' && inputs.tasks == '' && inputs.lane != 'goldens' && (inputs.apk_only || (needs.plan.result == 'success' && inputs.lane != 'candidate' && (inputs.apk == true || needs.plan.outputs.run_apk != 'false'))) }}
     # On work branches this job never fails by itself (every shard still reports); the summary job's verdict reds the run.
-    continue-on-error: ${{ github.ref_name != 'native/next' && !startsWith(github.ref_name, 'native/screens-merge') && github.ref_name != 'master' }}
+    continue-on-error: false
     runs-on: ${{ fromJSON(needs.where.outputs.runs_on) }}
     timeout-minutes: 40
     steps:
@@ -534,15 +517,15 @@ jobs:
             echo "::error::APK is not signed with the preview key"; exit 1
           fi
       - name: Upload APK
-        # Only on request (apk=true or apk_only), on master and on tags: a quick lane's 100 MB APK was 93% of a day's artifacts.
-        if: ${{ inputs.apk == true || inputs.apk_only == true || github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') }}
+        # Only on request (apk=true or apk_only), on main/native/reboot and on tags: a quick lane's 100 MB APK was 93% of a day's artifacts.
+        if: ${{ inputs.apk == true || inputs.apk_only == true || github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: native-previewBenchmark-apk
           path: |
             native/androidApp/build/outputs/apk/**/*.apk
             native/benchmark/build/outputs/apk/**/*.apk
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: error
       - name: Upload APK for the phone sync (native/next only)
         # The PC's phone-sync timer (phone-sync.sh on the maintainer PC) polls for this artifact name. Dispatch with
@@ -552,13 +535,13 @@ jobs:
         with:
           name: native-next-apk
           path: native/androidApp/build/outputs/apk/**/*.apk
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: error
       - name: APK report
         if: always()
         env:
           JOB_STATUS: ${{ job.status }}
-          UPLOADED: ${{ inputs.apk == true || inputs.apk_only == true || github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') }}
+          UPLOADED: ${{ inputs.apk == true || inputs.apk_only == true || github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') }}
         run: |
           mkdir -p reports
           failed=false; [ "$JOB_STATUS" = failure ] && failed=true
@@ -576,7 +559,7 @@ jobs:
         with:
           name: report-apk
           path: native/reports/apk.json
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
 
   custom:
@@ -584,7 +567,7 @@ jobs:
     needs: where
     if: ${{ inputs.tasks != '' && !startsWith(inputs.tasks, 'owner_build ') && inputs.tasks != 'cache_seed' && !startsWith(inputs.tasks, 'cache_seed ') }}
     # On work branches this job never fails by itself (every shard still reports); the summary job's verdict reds the run.
-    continue-on-error: ${{ github.ref_name != 'native/next' && !startsWith(github.ref_name, 'native/screens-merge') && github.ref_name != 'master' }}
+    continue-on-error: false
     runs-on: ${{ fromJSON(needs.where.outputs.runs_on) }}
     timeout-minutes: 60
     steps:
@@ -611,8 +594,8 @@ jobs:
             detekt|"detekt "*)
               # `tasks=detekt :core:net :androidApp` (or `detekt --all`): the detekt lane script on exactly those modules, no Gradle.
               # deep enough for the merge-base of the branch and the ref (the ratchet judges a branch from its fork)
-              git -C .. fetch --no-tags --depth=1000 origin native/glass-next:refs/remotes/origin/native/glass-next "$GITHUB_REF_NAME" || true
-              bash tool/ci/detekt_lane.sh origin/native/glass-next ${CUSTOM_TASKS#detekt} 2>&1 | tee "$RUNNER_TEMP/custom.log"
+              git -C .. fetch --no-tags --depth=1000 origin native/reboot:refs/remotes/origin/native/reboot "$GITHUB_REF_NAME" || true
+              bash tool/ci/detekt_lane.sh origin/native/reboot ${CUSTOM_TASKS#detekt} 2>&1 | tee "$RUNNER_TEMP/custom.log"
               exit 0 ;;
           esac
           tool/ci/gradle_retry.sh "$RUNNER_TEMP/custom.log" ${{ inputs.tasks }} $GRADLE_FLAGS
@@ -658,7 +641,7 @@ jobs:
             native/reports/report-custom.json
             native/reports/detekt.json
             native/build/reports/detekt/
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
       # The JUnit XML files of the custom run, so every class's duration can be measured after passing runs too.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -666,7 +649,7 @@ jobs:
         with:
           name: report-junit-custom
           path: native/**/build/test-results/**/*.xml
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 5 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 5 || 3 }}
           if-no-files-found: ignore
 
   detekt:
@@ -675,7 +658,7 @@ jobs:
     # No Gradle: the pinned detekt jar on the modules this change touches (and the baseline ratchet), so a branch cannot read
     # PASS with a new finding. It records; summary.py decides (the job is continue-on-error on work branches like the rest).
     if: ${{ inputs.tasks == '' && !inputs.apk_only && inputs.lane != 'goldens' }}
-    continue-on-error: ${{ github.ref_name != 'native/next' && !startsWith(github.ref_name, 'native/screens-merge') && github.ref_name != 'master' }}
+    continue-on-error: false
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.lane == 'candidate' && 45 || 15 }}
     steps:
@@ -684,13 +667,13 @@ jobs:
           fetch-depth: 0
       - name: Fetch the base the diff and the ratchet compare with
         env:
-          BASE: ${{ inputs.base || 'native/screens-merge41' }}
+          BASE: ${{ inputs.base || 'native/reboot' }}
         run: |
           printf '%s' "$BASE" | grep -Eq '^[0-9a-f]{7,40}$' || git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE" || true
       - name: detekt on the touched modules
         working-directory: native
         env:
-          BASE: ${{ inputs.base || 'native/screens-merge41' }}
+          BASE: ${{ inputs.base || 'native/reboot' }}
           LANE: ${{ inputs.lane || 'full' }}
         run: |
           if printf '%s' "$BASE" | grep -Eq '^[0-9a-f]{7,40}$'; then ref="$BASE"; else ref="origin/$BASE"; fi
@@ -713,7 +696,7 @@ jobs:
           path: |
             native/reports/detekt.json
             native/build/reports/detekt/
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
 
   android-unit:
@@ -724,7 +707,7 @@ jobs:
     # Part of fast/full/candidate and every push run (a push has no inputs); counts in the summary verdict like the
     # desktop shards. Candidate always includes KMP Android host tests too. Other lanes may opt out with android_unit; a tasks-only, apk-only or goldens run never runs them.
     if: ${{ inputs.tasks == '' && !inputs.apk_only && inputs.lane != 'goldens' && (github.event_name == 'push' || inputs.android_unit == true || inputs.lane == 'candidate') }}
-    continue-on-error: ${{ github.ref_name != 'native/next' && !startsWith(github.ref_name, 'native/screens-merge') && github.ref_name != 'master' }}
+    continue-on-error: false
     runs-on: ${{ fromJSON(needs.where.outputs.runs_on) }}
     timeout-minutes: 90
     steps:
@@ -779,7 +762,7 @@ jobs:
           path: |
             native/reports/android-unit.json
             native/reports/report-android-unit.json
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
       - name: Upload Android unit JUnit XML reports
         if: always()
@@ -787,7 +770,7 @@ jobs:
         with:
           name: test-reports-android-unit-xml
           path: native/**/build/test-results/**/*.xml
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 5 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 5 || 3 }}
           if-no-files-found: ignore
       - name: Android unit and picture evidence
         if: failure()
@@ -798,7 +781,7 @@ jobs:
             native/**/build/reports/tests/
             native/**/build/test-results/
             native/**/build/outputs/roborazzi/
-          retention-days: ${{ (github.ref_name == 'master' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
+          retention-days: ${{ (github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') || inputs.lane == 'candidate') && 7 || 3 }}
           if-no-files-found: ignore
 
   # `tasks=owner_build <full sha> <versionCode> [abis] [mapping]`: the owner-key build compiled HERE, UNSIGNED, and signed afterwards on the
@@ -830,7 +813,7 @@ jobs:
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::the commit must be a full 40-character sha"; exit 1; }
           [[ "$code" =~ ^[0-9]+$ ]] || { echo "::error::the code must be a number"; exit 1; }
           for a in ${abis//,/ }; do
-            case "$a" in arm64-v8a|x86_64|universal) ;; *) echo "::error::unknown abi $a"; exit 1 ;; esac
+            case "$a" in arm64-v8a) ;; *) echo "::error::owner release ABI must be arm64-v8a (got $a)"; exit 1 ;; esac
           done
           git fetch --no-tags --depth=1 origin "$sha"
           git checkout -q --detach "$sha"
@@ -842,15 +825,18 @@ jobs:
         env:
           CODE: ${{ steps.req.outputs.code }}
         run: sed -i "s/^versionCode=.*/versionCode=$CODE/" native/version.properties
-      - name: Install the Firebase config (never in git, never printed)
+      - name: Install the Firebase config (optional; never in git, never printed)
         env:
           FIREBASE_B64: ${{ secrets.FIREBASE_GOOGLE_SERVICES_B64 }}
         run: |
           set -euo pipefail
-          [ -n "$FIREBASE_B64" ] || { echo "::error::FIREBASE_GOOGLE_SERVICES_B64 is not set"; exit 1; }
+          if [ -z "$FIREBASE_B64" ]; then
+            echo "No Firebase secret configured: telemetry stays a no-op (default)."
+            exit 0
+          fi
           dir="$RUNNER_TEMP/oc-firebase"
           mkdir -p "$dir"
-          printf '%s' "$FIREBASE_B64" | base64 -d > "$dir/google-services-io.github.eslamasabry.opencode_mobile.json"
+          printf '%s' "$FIREBASE_B64" | base64 -d > "$dir/google-services-com.azx8788.opencode.go.json"
           echo "OC_GOOGLE_SERVICES_DIR=$dir" >> "$GITHUB_ENV"
           echo "Firebase config installed"
       - name: Compile the unsigned switch release
@@ -940,7 +926,7 @@ jobs:
           TASKS: ${{ inputs.tasks }}
         run: |
           set -euo pipefail
-          ref="native/glass-next"
+          ref="native/reboot"
           if [ "$EVENT" != "schedule" ]; then
             read -r _ arg extra <<<"$TASKS"
             if [ -n "${extra:-}" ]; then
@@ -1059,7 +1045,7 @@ jobs:
           sparse-checkout: native/tool/ci
       - name: Collect this run's reports and the base branch's last ones
         env:
-          BASE: ${{ inputs.base || 'native/screens-merge41' }}
+          BASE: ${{ inputs.base || 'native/reboot' }}
         run: |
           # a sha base (native/next batcher) has no runs of its own: compare with the newest native/next run instead
           if printf '%s' "$BASE" | grep -Eq '^[0-9a-f]{7,40}$'; then BASE=native/next; fi

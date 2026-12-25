@@ -76,4 +76,12 @@ class ReleaseKeyTest {
         assertNull(key.keyAlias)
         assertNull(key.notice)
     }
+    @Test
+    fun `storeType defaults to PKCS12 and reads an explicit JKS value`() {
+        keyFile("native/key.properties", "keys/native.p12")
+        assertEquals("PKCS12", ReleaseKey.locate(null, repo).storeType)
+        val f = File(repo, "native/key.properties")
+        f.appendText("storeType=JKS\n")
+        assertEquals("JKS", ReleaseKey.locate(null, repo).storeType)
+    }
 }

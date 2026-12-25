@@ -50,8 +50,8 @@ run {
         }
     val flavorIds =
         mapOf(
-            "preview" to "io.github.eslamasabry.opencode_mobile.native",
-            "switch" to "io.github.eslamasabry.opencode_mobile",
+            "preview" to "com.azx8788.opencode.go.preview",
+            "switch" to "com.azx8788.opencode.go",
         )
     var found = false
     for ((flavor, id) in flavorIds) {
@@ -89,7 +89,14 @@ run {
 }
 
 /** E01-S01: what the release signing file says. Values are never logged; only which keys are missing. */
-class ReleaseSigning(val source: File, val storeFile: File?, val storePassword: String?, val keyAlias: String?, val keyPassword: String?) {
+class ReleaseSigning(
+    val source: File,
+    val storeFile: File?,
+    val storePassword: String?,
+    val keyAlias: String?,
+    val keyPassword: String?,
+    val storeType: String = "PKCS12",
+) {
     val missing: List<String> =
         listOfNotNull(
             "storeFile".takeIf { storeFile == null },
@@ -108,7 +115,7 @@ val releaseSigning: ReleaseSigning = run {
     // OC_KEY_PROPERTIES, then native/key.properties, then the old android/key.properties (build-logic ReleaseKey).
     val key = oc.buildlogic.ReleaseKey.locate(named, rootDir.parentFile)
     key.notice?.let { logger.lifecycle(it) }
-    ReleaseSigning(key.source, key.storeFile, key.storePassword, key.keyAlias, key.keyPassword)
+    ReleaseSigning(key.source, key.storeFile, key.storePassword, key.keyAlias, key.keyPassword, key.storeType)
 }
 val releaseDebugSigned: Boolean = providers.gradleProperty("ocReleaseDebugSigned").orNull == "true"
 val releaseRequested: Boolean = gradle.startParameter.taskNames.any { it.substringAfterLast(':').contains("Release") }
@@ -170,18 +177,19 @@ android {
                 storePassword = releaseSigning.storePassword
                 keyAlias = releaseSigning.keyAlias
                 keyPassword = releaseSigning.keyPassword
+                storeType = releaseSigning.storeType
             }
         }
     }
-    // E01-S05/E01-S08: ABI splits for release builds (arm64-v8a, x86_64, universal). AGP gives every split the
-    // variant's versionCode; verifySwitchReleaseIdentity proves it. Splits are off for debug builds so the everyday
-    // `assembleDebug` keeps one APK; -PocAbiSplits=true|false overrides.
+    // E01-S05/E01-S08 + owner override: release ships arm64-v8a ONLY (no x86_64 or universal release APK). AGP gives
+    // every split the variant's versionCode; verifySwitchReleaseIdentity proves it. Debug/benchmark builds stay unsplit
+    // (they keep x86_64 for emulators) unless -PocAbiSplits=true.
     splits {
         abi {
             isEnable = abiSplits
             reset()
-            include("arm64-v8a", "x86_64")
-            isUniversalApk = true
+            include("arm64-v8a")
+            isUniversalApk = false
         }
     }
     // Slice-0 proofs P3 and start-up (native/proof-p3-2026-11-01): a release build that the shell
@@ -227,13 +235,9 @@ android {
             isShrinkResources = false
         }
     }
-    // Slice-0 P5 + P12-MIGRATION: the same-package build. `switch` has no applicationIdSuffix, so
-    // it is
-    // io.github.eslamasabry.opencode_mobile and installs OVER the Flutter app (adb install -r) when
-    // signed with the
-    // same key; on first launch MigrationWiring runs the day-1 migration behind the update gate.
-    // See
-    // docs/native/units/P12-MIGRATION.md "Building the same-package APK" for the signing step.
+    // The switch flavor is the shipped OpenCode Plus release package: com.azx8788.opencode.go (no
+    // applicationIdSuffix). Migration from the legacy Flutter package (com.azx8788.opencode.mini) goes
+    // through backup v2 import (Phase 2.3) because the applicationId differs by owner decision.
     // P12-FIX-LINUX-VOICE, as the Flutter app (android/app/build.gradle.kts): proot, its loader and
     // the phone engine are
     // run as programs from the native library folder, so the libraries must be extracted real files
@@ -249,73 +253,13 @@ android {
         }
     }
     productFlavors {
-        getByName("preview") { buildConfigField("int", "PHONE_SERVER_PORT", "4100") }
+        getByName("preview") {
+            applicationIdSuffix = ".preview"
+            buildConfigField("int", "PHONE_SERVER_PORT", "4100")
+        }
         create("switch") {
             dimension = "channel"
         }
-        // Dev loop (tool/dev/README.md): `installDevDebug` puts "OpenCode Dev" beside the real and preview apps. Own
-        // package (own data, starts clean), its own keystore (devSigning below), debug build type only. src/dev
-        // retargets the launcher shortcuts, tints the icon and turns off what registers outside the app (widgets,
-        // Quick Settings tiles, the opencode-mobile:// link filter, the test-report broadcast name).
-        create("dev") {
-            dimension = "channel"
-            applicationIdSuffix = ".native.dev"
-            versionNameSuffix = "-dev"
-            buildConfigField("int", "PHONE_SERVER_PORT", "4102")
-        }
-    }
-}
-
-// Dev loop signing: a properties file (storeFile, storePassword, keyAlias, keyPassword) named by `oc.devSigning` in
-// local.properties, the Gradle property oc.devSigning or OC_DEV_SIGNING. Never the machine's debug key: on the PC
-// that key is a real lineage, so without the file the dev build stops instead of falling back to it.
-val devSigning: Properties? = run {
-    val local = Properties()
-    rootDir.resolve("local.properties").takeIf { it.isFile }?.inputStream()?.use(local::load)
-    val named =
-        providers.gradleProperty("oc.devSigning").orNull
-            ?: providers.environmentVariable("OC_DEV_SIGNING").orNull
-            ?: local.getProperty("oc.devSigning")
-    named?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile }?.let { f ->
-        Properties().apply { f.inputStream().use(::load) }
-    }
-}
-devSigning?.let { p ->
-    android.signingConfigs.create("dev") {
-        storeFile = File(p.getProperty("storeFile"))
-        storePassword = p.getProperty("storePassword")
-        keyAlias = p.getProperty("keyAlias")
-        keyPassword = p.getProperty("keyPassword")
-        enableV4Signing = true // the .idsig `adb install --incremental` streams from
-    }
-}
-androidComponents.beforeVariants(androidComponents.selector().withFlavor("channel" to "dev")) { variant ->
-    // devDebug is the loop's build. devBenchmark is the same app in the release's shape (R8, not debuggable, the
-    // baseline profile, no StrictMode or LeakCanary), signed with the dev key so it installs over "OpenCode Dev" and
-    // keeps its data: smoothness is judged on it, never on the debug build (jank pass 2026-11-10).
-    variant.enable = variant.buildType == "debug" || variant.buildType == "benchmark"
-    // Its sources are the preview's; tests and lint run on preview/switch, so `test*`/`connected*` do no extra work.
-    variant.hostTests.values.forEach { it.enable = false }
-    variant.deviceTests.values.forEach { it.enable = false }
-}
-androidComponents.onVariants(androidComponents.selector().withFlavor("channel" to "dev")) { variant ->
-    val dev = android.signingConfigs.findByName("dev")
-    if (dev != null) {
-        variant.signingConfig.setConfig(dev)
-    } else {
-        // One task for every dev variant (debug and benchmark): registering it per variant failed the build on every
-        // machine without the dev key, CI included.
-        val refuse =
-            tasks.findByName("refuseDevWithoutDevKey")?.let { tasks.named("refuseDevWithoutDevKey") }
-                ?: tasks.register("refuseDevWithoutDevKey") {
-                doLast {
-                    throw GradleException(
-                        "No dev keystore: set oc.devSigning in native/local.properties (tool/dev/README.md). The dev " +
-                            "build never falls back to this machine's debug key."
-                    )
-                }
-            }
-        tasks.matching { it.name == "preDevDebugBuild" || it.name == "preDevBenchmarkBuild" }.configureEach { dependsOn(refuse) }
     }
 }
 
@@ -475,8 +419,6 @@ dependencies {
     implementation(libs.androidx.fragment)
     // P3 stream proof screen (benchmark build type only)
     listOf(":feature:chat", ":ui:kit-chat").forEach { "benchmarkImplementation"(project(it)) }
-    // Memory hygiene (audit gap 5): leak detection in the dev-flavour debug build only, never in release, preview or
-    // switch. Apache-2.0, no network. Its provider installs itself; StrictMode joins in src/devDebug.
     "benchmarkImplementation"(libs.compose.foundation)
     "benchmarkImplementation"(libs.kotlinx.serialization.json)
 }
@@ -508,9 +450,17 @@ abstract class VerifyNativeLibraries : DefaultTask() {
         check(apks.isNotEmpty()) { "No APK to check in ${apkDir.get().asFile}" }
         val problems = mutableListOf<String>()
         for (apk in apks) {
-            // E01-S08: a per-ABI split carries only its own ABI; the universal APK (or an unsplit one) carries both.
-            val abis = listOf("arm64-v8a", "x86_64").filter { "-$it-" in apk.name }.ifEmpty { listOf("arm64-v8a", "x86_64") }
             ZipFile(apk).use { zip ->
+                val presentAbis =
+                    zip.entries().asSequence().map { it.name }
+                        .filter { it.startsWith("lib/") && it.endsWith(".so") }
+                        .map { it.removePrefix("lib/").substringBefore('/') }
+                        .distinct().sorted()
+                if ("arm64-v8a" !in presentAbis) problems += "${apk.name}: lib/arm64-v8a is missing"
+                if (apk.name.contains("-arm64-v8a-") && presentAbis.any { it != "arm64-v8a" }) {
+                    problems += "${apk.name}: an arm64-v8a split also carries $presentAbis"
+                }
+                val abis = listOf("arm64-v8a")
                 if (zip.getEntry("assets/aiteam-engine-manifest.json") == null)
                     problems += "${apk.name}: assets/aiteam-engine-manifest.json missing"
                 for (abi in abis) for (name in required) {
@@ -682,15 +632,15 @@ abstract class VerifyReleaseIdentity : DefaultTask() {
     }
 
     companion object {
-        const val SWITCH_PACKAGE = "io.github.eslamasabry.opencode_mobile"
-        const val FIRST_RELEASE_CODE = 10010
+        const val SWITCH_PACKAGE = "com.azx8788.opencode.go"
+        const val FIRST_RELEASE_CODE = 2000000
     }
 }
 
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
-    // E01-S08 / release-identity.md (D-10 pending: 64-bit only): libraries bring 32-bit copies (armeabi-v7a, x86) that
-    // would let a 32-bit phone install a universal APK whose built-in Linux cannot run there. Release ships 64-bit only.
-    variant.packaging.jniLibs.excludes.addAll("lib/armeabi-v7a/**", "lib/x86/**")
+    // Release ships arm64-v8a only (owner decision): dependencies' 32-bit and x86_64 copies are excluded from release
+    // packaging even when ABI splits are turned off. Benchmark/debug builds keep x86_64 for emulator runs.
+    variant.packaging.jniLibs.excludes.addAll("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
     if (variant.flavorName != "switch") return@onVariants
     val identity =
         tasks.register<VerifyReleaseIdentity>("verifySwitchReleaseIdentity") {
@@ -715,7 +665,13 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
 val verifyProductionLineage by tasks.registering {
     val signing = android.buildTypes.getByName("release").signingConfig
     val storeFile = signing?.storeFile
-    val storeType = signing?.storeType ?: "JKS"
+    val storeType = signing?.storeType ?: "PKCS12"
+    val publicBuild = oc.buildlogic.ReleaseVersionName.isPublicBuild(project)
+    val officialCert = "6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"
+    val testCert =
+        (providers.gradleProperty("ocTestCertSha256").orNull
+            ?: providers.environmentVariable("OC_TEST_CERT_SHA256").orNull)
+            ?.replace(":", "")?.trim()?.uppercase()?.takeIf { it.matches(Regex("[0-9A-F]{64}")) }
     val storePassword = signing?.storePassword
     val keyAlias = signing?.keyAlias
     val debugSigned = releaseDebugSigned
@@ -738,14 +694,12 @@ val verifyProductionLineage by tasks.registering {
             MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString("") {
                 "%02X".format(it.toInt() and 255)
             }
-        check(
-            digest in
-                setOf(
-                    "1DE5BF08146F269BCD9EB5C2FFC94469CE4617D37806285955F978A62494D60C",
-                    "842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C",
-                )
-        ) {
-            "The production signing certificate must keep the existing installed lineage."
+        // Official lineage is the legacy OpenCode Plus release key (6EF379E5...). Non-public test builds may use the
+        // configured CI test certificate; a public build (-Poc.publicRelease=true) refuses test and debug keys.
+        val allowed = if (publicBuild || testCert == null) setOf(officialCert) else setOf(officialCert, testCert)
+        check(digest in allowed) {
+            if (publicBuild) "A public release must keep the official OpenCode Plus signing lineage (6EF379E5...)."
+            else "The release signer must be the official OpenCode Plus certificate or the configured test certificate."
         }
     }
 }
@@ -793,10 +747,3 @@ val localeConfig = tasks.register<GenerateLocaleConfig>("generateLocaleConfig") 
     out.set(layout.buildDirectory.dir("generated/localeConfig/res"))
 }
 androidComponents.onVariants { variant -> variant.sources.res?.addGeneratedSourceDirectory(localeConfig, GenerateLocaleConfig::out) }
-
-// LeakCanary (audit gap 5): the dev-flavour debug variant only, never release, preview or switch. The variant's
-// configuration appears after the flavours are resolved, so the dependency is added when it does.
-val leakCanary = "com.squareup.leakcanary:leakcanary-android:${libs.versions.leakcanary.get()}"
-configurations.matching { it.name == "devDebugImplementation" }.configureEach {
-    project.dependencies.add(name, leakCanary)
-}

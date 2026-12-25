@@ -5,8 +5,8 @@ import io.github.eslamasabry.oc.engine.entry.EntryExtras
 /**
  * The static launcher shortcuts (plan 11 §14.4, 07 §7.4 and §7.13 row "Static shortcuts", ANDROID-PLATFORM-29).
  *
- * This module ships the two shortcut files (`res/xml/shortcuts.xml` for the stable package, `res/xml/shortcuts_native.xml`
- * for the native preview package) with their labels and icons; they merge into the app. `:androidApp` adds only the
+ * This module ships the two shortcut files (`res/xml/shortcuts.xml` for the release package, `res/xml/shortcuts_native.xml`
+ * for the preview package) with their labels and icons; they merge into the app. `:androidApp` adds only the
  * `android.app.shortcuts` meta-data on `.MainActivity`, pointing at the manifest placeholder [MANIFEST_PLACEHOLDER] set
  * to [resourceFor] (static shortcut XML cannot use placeholders itself, so each package has its own file).
  *
@@ -18,7 +18,7 @@ public object StaticShortcuts {
     /** Frozen FQCN (ADR §9.9); the same class name in both packages. */
     public const val MAIN_ACTIVITY: String = "io.github.eslamasabry.opencode_mobile.MainActivity"
     public const val STABLE_PACKAGE: String = EntryExtras.APP_PACKAGE
-    public const val PREVIEW_PACKAGE: String = "io.github.eslamasabry.opencode_mobile.native"
+    public const val PREVIEW_PACKAGE: String = "com.azx8788.opencode.go.preview"
     public const val EXTRA: String = EntryExtras.SHORTCUT
     public const val MANIFEST_PLACEHOLDER: String = "appShortcuts"
 

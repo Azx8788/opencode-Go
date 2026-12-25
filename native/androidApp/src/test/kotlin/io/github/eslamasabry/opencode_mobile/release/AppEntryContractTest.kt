@@ -46,7 +46,7 @@ class AppEntryContractTest {
         for (shortcut in shortcuts) {
             val intent = shortcut.all("intent").single()
             assertEquals("android.intent.action.MAIN", intent.getAttributeNS(ns, "action"))
-            assertEquals("io.github.eslamasabry.opencode_mobile", intent.getAttributeNS(ns, "targetPackage"))
+            assertEquals("com.azx8788.opencode.go", intent.getAttributeNS(ns, "targetPackage"))
             assertEquals("io.github.eslamasabry.opencode_mobile.MainActivity", intent.getAttributeNS(ns, "targetClass"))
             val extra = intent.all("extra").single()
             assertEquals(LaunchActions.EXTRA, extra.getAttributeNS(ns, "name"))
@@ -56,7 +56,7 @@ class AppEntryContractTest {
         for (id in ids) assertEquals(id, LaunchActions.parse(id)?.wire)
         assertEquals(
             stable.readText(),
-            preview.readText().replace("io.github.eslamasabry.opencode_mobile.native\"", "io.github.eslamasabry.opencode_mobile\""),
+            preview.readText().replace("com.azx8788.opencode.go.preview\"", "com.azx8788.opencode.go\""),
         )
     }
 

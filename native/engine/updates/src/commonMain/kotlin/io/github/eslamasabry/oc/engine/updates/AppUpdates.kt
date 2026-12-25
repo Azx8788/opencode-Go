@@ -515,7 +515,7 @@ public class AppUpdates(
 
         /** Public GitHub release signing certificate SHA-256 (AGENTS.md). */
         public const val PUBLIC_RELEASE_SIGNER_SHA256: String =
-            "842284B27AA297FB74CF831779FD16498517E1BC2104451459FEC2EA7AC11D1C"
+            "6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"
 
         /** Release builds only: a debuggable build cannot take a release APK (Flutter `kReleaseMode`). */
         public fun supportedOn(debuggable: Boolean): Boolean = !debuggable
