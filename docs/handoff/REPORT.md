@@ -62,10 +62,14 @@
 
 ## Phase 1 — Native 基线、身份、CI、迁移框架 — 2026-12-25
 
-- 分支/commit: `origin/native/reboot`（Phase 1 提交 SHA：336ec25bc8addcd1cdc3de82befe52077399f867）
+- 分支/commit: `origin/native/reboot`（Phase 1 初始提交 SHA：`336ec25bc8addcd1cdc3de82befe52077399f867`；修复 Phase 1 CI 两个失败的提交 SHA：`f2bdbfa7ce5f3e388ff4500610216a63969174d6`，`fix(release): escape signer literal and materialize ABI sequence`）
 - CI run:
-  - Push `native/reboot` 触发的 `Native CI`（full lane，GitHub-hosted `ubuntu-latest`，含 `compileAllTests`、desktop 分片、`:quality:test`/`secTest`、Android unit tests、`assemblePreviewBenchmark`）：https://github.com/Azx8788/opencode-Go/actions/runs/51787331932 （状态在文档提交时为：`in_progress`（截至本次文档提交时仍在运行，最终结论以链接页面为准））
-  - 手动 dispatch 定向 custom tasks（跑 `:androidApp` 契约测试 `ReleaseShapeTest`/`ReleaseScriptContractTest`/`AppEntryContractTest` 与 `:androidApp:assembleSwitchRelease` 打包，覆盖本机 8 GB 内存不便跑的 `:androidApp` R8 任务）：https://github.com/Azx8788/opencode-Go/actions/runs/51787353689 （状态在文档提交时为：`in_progress`（截至本次文档提交时仍在运行，最终结论以链接页面为准））
+  - 修复后全绿基线（headSha 均为 `f2bdbfa7ce5f3e388ff4500610216a63969174d6`，均一次通过 `attempt=1`）：
+    - Push `native/reboot` 触发的 `Native CI` full lane：https://github.com/Azx8788/opencode-Go/actions/runs/51793909458 （run ID `51793909458`，`status=completed`、`conclusion=success`，2026-12-25T13:40:45Z → 2026-12-25T14:15:29Z；`runner`、`plan`、`detekt`、`android unit tests`、`compile`（含 `compileAllTests`）、`apk`、8 个 `desktop tests`（分片 0–7）、`summary` 全部 `success`）
+    - 手动 `workflow_dispatch` 定向 custom tasks 验证：https://github.com/Azx8788/opencode-Go/actions/runs/51793923240 （run ID `51793923240`，`status=completed`、`conclusion=success`，2026-12-25T13:40:52Z → 2026-12-25T13:46:05Z；任务串 `:androidApp:assembleSwitchRelease :androidApp:proveFirebaseAbsent :androidApp:testPreviewDebugUnitTest --tests ...ReleaseShapeTest --tests ...ReleaseScriptContractTest --tests ...AppEntryContractTest`；`custom tasks` 日志 `BUILD SUCCESSFUL in 2m 57s`，`OC-VERDICT` 记录 `testPreviewDebugUnitTest` 23 tests / 0 failed / 0 skipped，`task_status` 中 `:androidApp:assembleSwitchRelease`、`:androidApp:verifySwitchReleaseNativeLibraries`、`:androidApp:proveFirebaseAbsent`、`:androidApp:verifySwitchReleaseIdentity` 均为 `RAN`；`summary` 为 `success`）
+  - 历史失败 run（headSha `336ec25bc8addcd1cdc3de82befe52077399f867`，已由上方 `f2bdbfa7` 修复）：
+    - Push `native/reboot` full lane：https://github.com/Azx8788/opencode-Go/actions/runs/51787331932 （run ID `51787331932`，最终 `conclusion=failure`，2026-12-25T13:11:50Z 完成；仅 `android unit tests`、`compile`、`summary` 三个 job 为 `failure`，`plan`、`detekt`、8 个 desktop 分片、`apk` 等均 `success`；失败原因仅一项：`ReleaseShapeTest.kt:180:95 Unresolved reference 'PUBLIC_CI_CERT_SHA256'`（普通字符串中 `$PUBLIC_CI_CERT_SHA256` 被当作 Kotlin 变量插值），导致 `:androidApp:compilePreviewDebugUnitTestKotlin` 与 `:androidApp:compileSwitchDebugUnitTestKotlin` 编译失败）
+    - 手动 dispatch 定向 custom tasks：https://github.com/Azx8788/opencode-Go/actions/runs/51787353689 （run ID `51787353689`，最终 `conclusion=failure`，2026-12-25T13:08:55Z 完成；`custom tasks` 与 `summary` 为 `failure`，`:androidApp:assembleSwitchRelease` 打包本身成功；两个失败：① 同一 `ReleaseShapeTest.kt:180` 插值编译错误（`compilePreviewDebugUnitTestKotlin`）；② `:androidApp:verifySwitchReleaseNativeLibraries` 抛 `java.lang.IllegalStateException: This sequence can be consumed only once`（`presentAbis` 的 `distinct().sorted()` 返回惰性 `Sequence`，被 `!in` 和 `.any {}` 消费两次））
   - 基线 CI（未改代码 `c9ef9ec1`）见 Phase 0 小节两条 success 链接。
 - 测试: 以下命令均在本机 JDK 21 + `ANDROID_HOME=/root/android-sdk` 实际执行并通过（`:quality:scan` 最后一次执行于 `llms.txt` 与 `docs/releases/v5.0.0+2000000.md` 更新之后）：
 
@@ -84,6 +88,14 @@
   | `python3 -I native/tool/qa/check_tested_pins.py` | 脚本通过（rc=0） | 0 | — | Claude Code / Paseo pins 均在 `agent-pins.json` tested 列表中 |
   | `native/tool/version_code.sh check` 与 `next --kind release` | rc=0；next=`2000010` | 0 | — | `native/BUILD_NUMBERS.md` 已追加 `2000000` 台账行 |
   | 本机额外预检：`ReleaseShapeTest`/`ReleaseScriptContractTest` 文件断言 Python 复刻 + 5 个沙箱动态用例 | 全部通过 | 0 | — | 预检中抓到并修复了 `ReleaseScriptContractTest` 残留的 `RELEASE_BRANCH="master"` 断言（已改为 `"main"`）；真 JVM `:androidApp` 测试以 CI 上述 custom 与 full run 为准 |
+
+  以下三行为 CI 修复提交 `f2bdbfa7` 前的本地实测与预检（执行环境：重新分配的 Ubuntu Linux 沙箱，重新克隆 `origin/native/reboot` 至 `/root/projects/opencode-plus-native`，新装 Temurin JDK 21.0.13（Gradle 启动用）、JDK 17.0.21（`jvmToolchain(17)`）、Android SDK `platforms;android-37.1` 与 `build-tools;37.0.0` 至 `/root/android-sdk`，并拉取 hash-pinned `tools/vendor/fetch.sh` AAR；本机日志位于 `/root/projects/native-handoff/logs/phase1-fix/`）：
+
+  | 命令 | 通过数 | 失败数 | skip | 备注/日志 |
+  |---|---:|---:|---:|---|
+  | `./gradlew :quality:scan -Poc.testCompileGuard=off`（`native/` 下，JDK 21 + `ANDROID_HOME=/root/android-sdk`） | 133 | 0 | 0 | `scanTest` 28 个 XML 测试类统计 `tests=133 failures=0 errors=0 skipped=0`，`BUILD SUCCESSFUL in 4m 24s`（rc=0）；`phase1-fix/quality-scan.log` |
+  | `bash native/tool/release/test/run_tests.sh` | 112 | 0 | 0 | 输出 `release tools: 112 passed, 0 failed`、`PASS: release tools contract`（rc=0）；`phase1-fix/run_tests.sh.log` |
+  | `ReleaseShapeTest.kt` 全部 13 处 `workflow.contains` 字面量 Python 解析核对 `.github/workflows/native-release.yml` | 13 | 0 | 0 | 第 180 行已改为 `\"\\$PUBLIC_CI_CERT_SHA256\"`（转义 `$` 字面量）；`workflow` 运行时断言以 CI run `51793923240` / `51793909458` 的真 JVM 测试通过为准 |
 
   - **已知预期内行为（非漏测隐瞒）**：在 `flutter-migration-readers` 里跑**全套** `./gradlew test -PflutterTree=/root/projects/opencode`（不加 `--tests` 过滤）时，唯一失败的是上游 `FlutterKeyRegistryTest` 的 `B-MIGR-005 rescanning a Flutter checkout...`，原因是它的 oracle 是 `FlutterKey` 枚举快照，而本阶段有意**没有把 40 个本地键加进 `FlutterKey` 枚举**（加进去会触发 B-MIGR-007 要求 `Handling` 枚举同步且改动共享模型语义）。`LocalStoreLedgerCoverageTest`（B-MIGR-101/102）专门用真实 `FlutterStoreScanner` + `StoreLedger.unmapped` 断言 0 未映射，已通过。Phase 2+ 若要把本地键纳入 `FlutterKey` 枚举，必须先读 `Handling` 映射规则再动。
 - 设备: 未执行（本机无 Android 设备、无 `/dev/kvm`；Robolectric 单测使用离线 SDK，`:android:migration` 按既有配置运行通过）。brief Phase 1 验收中“同包覆盖安装 4.1.2”因 Owner 将包名改为 `com.azx8788.opencode.go` 在 Android 机制上变为跨包安装，数据迁移验收改由 Phase 2.3 v2 备份导入导出承担（本阶段完成 seed 单测与 `FLUTTER_PACKAGE` 指向核对）。
@@ -107,6 +119,7 @@
     - `scripts/native-release.sh`：`RELEASE_BRANCH="main"`（所有 `master` 引用改为 `main`）、正式证书 `6EF379E5…`、本机 owner/test lineage 对应测试证书 `FDEB941F…`、包名 `com.azx8788.opencode.go`、只收集 arm64 APK（`opencode-plus-<name>-<code>-arm64-v8a.apk`）、标题 `OpenCode Plus`。
     - `native/tool/release/test/run_tests.sh`、`native/tool/ci/test_release_gate.py`：同步上述常量与 `main` 分支契约。
     - `androidApp/src/test/.../ReleaseShapeTest.kt`（版本 `5.0.0`/`2000000`、包名、证书、仅 arm64、flavor 集合、label、workflow 字符串）、`ReleaseScriptContractTest.kt`（`main` 分支、正式与测试双证书、上游证书不在场）、`AppEntryContractTest.kt`（shortcut `targetPackage`）全部按新契约更新且未削弱拒绝条件。
+    - CI 一行级修复提交 `f2bdbfa7ce5f3e388ff4500610216a63969174d6`（仅 2 文件各改 1 行，未删测试、未放宽断言）：① `ReleaseShapeTest.kt:180` 改为 `\"\\$PUBLIC_CI_CERT_SHA256\"`；② `androidApp/build.gradle.kts` 的 `VerifyNativeLibraries` 中 `presentAbis` 末尾加 `.toList()` 物化（保留 `val abis = listOf("arm64-v8a")` 与 `"an arm64-v8a split also carries"` 字面量不变）。
   - **Workflow 与 wrapper**
     - `native/gradle/wrapper/gradle-wrapper.properties`：指向本仓库 `gradle-dist-9.9.0` 镜像。
     - `.github/actions/native-setup/action.yml`：`cache-read-only` 仅在 `main` 或 `native/reboot` 为 false。

@@ -14,10 +14,11 @@
   - 可见性：**PUBLIC**（`private=false`）。**任何密码、keystore、token、`secrets.env` 内容一旦提交进仓库就会公开暴露** —— 绝对禁止。
   - 默认分支：`native/reboot`。
   - 远端 `main`：**不存在**（Owner/brief 要求 `不要碰 main`，最终分支切换在 Phase 6 第 8 项才做）。
-  - `origin/native/reboot` 包含 Phase 1 代码提交 **`336ec25bc8addcd1cdc3de82befe52077399f867`**（其上方紧接一个 `[skip ci]` 的纯交接文档提交，代码与 `336ec25bc8addcd1cdc3de82befe52077399f867` 完全一致）。因此直接从 `origin/native/reboot` 切分支即可拿到 Phase 1 代码与全部交接文档。
-- Phase 1 代码触发的 GitHub CI（接手人可直接打开看结论，作为你的对比基线）：
-  - full lane（push 自动触发）：https://github.com/Azx8788/opencode-Go/actions/runs/51787331932
-  - 定向 custom 验证（`assembleSwitchRelease` + `proveFirebaseAbsent` + `ReleaseShapeTest`/`ReleaseScriptContractTest`/`AppEntryContractTest`）：https://github.com/Azx8788/opencode-Go/actions/runs/51787353689
+  - `origin/native/reboot` 包含 Phase 1 代码提交 `336ec25bc8addcd1cdc3de82befe52077399f867` 及其上方的 CI 修复提交 **`f2bdbfa7ce5f3e388ff4500610216a63969174d6`**（`fix(release): escape signer literal and materialize ABI sequence`，上方仅有 `[skip ci]` 的纯交接文档提交）。因此直接从 `origin/native/reboot` 切分支即可拿到全绿 Phase 1 代码与全部交接文档。
+- 修复后 `f2bdbfa7` 的全绿 Phase 1 GitHub CI（接手人可直接打开核对，作为 Phase 2 的对比基线，均为 `attempt=1` 一次通过）：
+  - full lane（push 自动触发，run ID `51793909458`，`conclusion=success`，`plan`/`detekt`/`android unit tests`/`compile`/`apk`/8 个 desktop 分片/`summary` 全绿）：https://github.com/Azx8788/opencode-Go/actions/runs/51793909458
+  - 定向 custom 验证（`workflow_dispatch`，run ID `51793923240`，`conclusion=success`；`assembleSwitchRelease` + `verifySwitchReleaseNativeLibraries` + `proveFirebaseAbsent` + `ReleaseShapeTest`/`ReleaseScriptContractTest`/`AppEntryContractTest` 23 项测试 0 失败 0 跳过）：https://github.com/Azx8788/opencode-Go/actions/runs/51793923240
+- 历史失败记录（headSha `336ec25bc8`，两个问题均已在 `f2bdbfa7` 修复，仅作追溯）：run `51787331932`（full lane `failure`，`ReleaseShapeTest.kt:180` `$PUBLIC_CI_CERT_SHA256` 未写 `\$` 转义导致 Kotlin 插值编译报错）https://github.com/Azx8788/opencode-Go/actions/runs/51787331932 ；run `51787353689`（custom `failure`：同一编译报错 + `VerifyNativeLibraries.presentAbis` 惰性 `Sequence` 被消费两次抛 `IllegalStateException`）https://github.com/Azx8788/opencode-Go/actions/runs/51787353689
 - **旧 Flutter 参考仓库（只读）**：`https://github.com/Azx8788/opencode-plus`
   - 冻结 tag：`flutter-final` → `78fec8f6e029573ac2f1cbfafda4a5a0a2b0732b`（`v4.1.3+69`，旧线终点；`v4.1.2+68` = `fd7cfcfb` 也保留着）。
   - 旧 APK 包名 `com.azx8788.opencode.mini`，`versionCode` 4.1.2=`100277` / 4.1.3=`100281`，正式签名 SHA-256 = `6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`。
