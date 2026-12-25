@@ -607,7 +607,6 @@ jobs:
             if ls -l "/proc/$p/fd" 2>/dev/null | grep -q "$GITHUB_WORKSPACE/native/"; then kill -9 "$p" 2>/dev/null || true; fi
           done
       - name: Release signing key for custom install packages
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -618,6 +617,10 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          if [ -z "$RELEASE_KEYSTORE_B64" ]; then
+            echo "No RELEASE_KEYSTORE_BASE64 secret: custom tasks run without a release key file."
+            exit 0
+          fi
           printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > "$KEYSTORE"
           printf '%s\n' \
             "storeFile=$KEYSTORE" \
