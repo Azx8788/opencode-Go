@@ -212,7 +212,7 @@ android {
         }
         create("benchmark") {
             initWith(getByName("release"))
-            // Owner override: every install package (release and benchmark) uses the release lineage key when configured.
+            // Owner override: every install package (release, benchmark) uses the lineage key when configured.
             signingConfig =
                 if (releaseSigning.complete) signingConfigs.getByName("lineage") else signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
@@ -691,17 +691,19 @@ val verifyProductionLineage by tasks.registering {
             MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString("") {
                 "%02X".format(it.toInt() and 255)
             }
-        // Owner override: every release package uses the official OpenCode Plus signing key (6EF379E5...), public or not.
+        // Owner override: every release package uses the official OpenCode Plus key (6EF379E5...), public or not.
         val allowed = setOf(officialCert)
         check(digest in allowed) {
-            "Every release package must use the official OpenCode Plus signing certificate (6EF379E5...), not a test key."
+            "Every release package must use the official OpenCode Plus certificate (6EF379E5...)."
         }
     }
 }
 
 tasks.configureEach {
-    if (name.startsWith("package") && (name.endsWith("Release") || (releaseSigning.complete && name.endsWith("Benchmark"))))
-        dependsOn(verifyProductionLineage)
+    val isPackage = name.startsWith("package")
+    val isRelease = name.endsWith("Release")
+    val isBenchmark = releaseSigning.complete && name.endsWith("Benchmark")
+    if (isPackage && (isRelease || isBenchmark)) dependsOn(verifyProductionLineage)
 }
 
 // Robolectric 4.17 reads jdk.internal.access.SharedSecrets on the JDK 21 launcher (as in :ui:shell's host tests).

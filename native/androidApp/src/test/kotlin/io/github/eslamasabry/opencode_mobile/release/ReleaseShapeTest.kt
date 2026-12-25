@@ -96,7 +96,10 @@ class ReleaseShapeTest {
         assertTrue(benchmark.contains("releaseSigning.complete"))
         assertTrue(benchmark.contains("signingConfigs.getByName(\"lineage\")"))
         assertTrue(build.contains("setOf(officialCert)"), "release lineage check accepts only the release certificate")
-        assertFalse(build.contains("setOf(officialCert, testCert)"), "release lineage check never falls back to a test cert")
+        assertFalse(
+            build.contains("setOf(officialCert, testCert)"),
+            "release lineage check never falls back to a test cert",
+        )
         val ci = RepoFiles.rootText(".github/workflows/native-ci.yml")
         assertFalse(ci.contains("NATIVE_PREVIEW_KEYSTORE_B64"), "preview key secret is retired")
         assertFalse(ci.contains("12de0107"), "old preview key fingerprint is retired")
