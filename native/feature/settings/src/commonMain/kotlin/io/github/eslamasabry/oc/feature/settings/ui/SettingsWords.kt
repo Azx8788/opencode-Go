@@ -15,6 +15,7 @@ import io.github.eslamasabry.oc.ui.design.style.Corners
 import io.github.eslamasabry.oc.ui.design.text.AppTextSize
 import io.github.eslamasabry.oc.ui.design.tokens.Density
 import io.github.eslamasabry.oc.ui.words.res.Res
+import io.github.eslamasabry.oc.ui.words.res.provAdvTitle
 import io.github.eslamasabry.oc.ui.words.res.a2aTitle
 import io.github.eslamasabry.oc.ui.words.res.aboutTitle
 import io.github.eslamasabry.oc.ui.words.res.agentsSectionTitle
@@ -209,6 +210,7 @@ internal fun rowKey(row: SettingsRowId): StringResource =
         SettingsRowId.ThisPhone -> Res.string.settingsV3ThisPhone
         SettingsRowId.ModelAndMode -> Res.string.settingsHubModelAndMode
         SettingsRowId.Providers -> Res.string.settingsHubProvidersRow
+        SettingsRowId.ProviderAdvanced -> Res.string.provAdvTitle
         SettingsRowId.Usage -> Res.string.settingsHubGroupUsage
         SettingsRowId.Tools -> Res.string.settingsHubToolsRow
         SettingsRowId.Agents -> Res.string.settingsV3AgentsOnPhone
@@ -261,6 +263,7 @@ internal fun aliasKeys(row: SettingsRowId): List<StringResource> =
                 Res.string.settingsHubSearchProvidersAliases,
                 Res.string.settingsHubSearchAccountsAliases,
             )
+        SettingsRowId.ProviderAdvanced -> listOf(Res.string.provAdvTitle)
         SettingsRowId.Usage -> listOf(Res.string.settingsHubSearchUsageAliases)
         SettingsRowId.Tools ->
             listOf(

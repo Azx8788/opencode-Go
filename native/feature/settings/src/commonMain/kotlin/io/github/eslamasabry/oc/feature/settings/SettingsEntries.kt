@@ -20,10 +20,12 @@ import io.github.eslamasabry.oc.feature.settings.monitor.MonitoringSection
 import io.github.eslamasabry.oc.feature.settings.monitor.MonitoringViewModel
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsHost
 import io.github.eslamasabry.oc.feature.settings.presentation.PermissionSettingsViewModel
+import io.github.eslamasabry.oc.feature.settings.presentation.ProviderAdvancedViewModel
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsPage
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsViewModel
 import io.github.eslamasabry.oc.feature.settings.ui.SettingsCapabilityFlows
 import io.github.eslamasabry.oc.feature.settings.ui.PermissionSettingsScreen
+import io.github.eslamasabry.oc.feature.settings.ui.ProviderAdvancedScreen
 import io.github.eslamasabry.oc.feature.settings.ui.SettingsScreen
 import io.github.eslamasabry.oc.ui.kit.modal.KitBackGuard
 import io.github.eslamasabry.oc.ui.routes.EntryInstaller
@@ -38,6 +40,17 @@ import io.github.eslamasabry.oc.ui.routes.SettingsRoute
 @ContributesIntoSet(AppScope::class, binding = binding<EntryInstaller>())
 public class SettingsEntries(private val host: SettingsHost) : EntryInstaller {
     override fun EntryProviderScope<NavKey>.install() {
+        entry<SettingsRoute.ProviderAdvanced> { route ->
+            val vm =
+                assistedMetroViewModel<
+                    ProviderAdvancedViewModel,
+                    ProviderAdvancedViewModel.Factory,
+                > {
+                    create(route)
+                }
+            val state by vm.state.collectAsStateWithLifecycle()
+            ProviderAdvancedScreen(state, vm)
+        }
         entry<SettingsRoute.Permissions> { route ->
             val vm =
                 assistedMetroViewModel<

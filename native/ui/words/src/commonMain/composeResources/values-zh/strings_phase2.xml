@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phase 2 中文字符串（供应商高级设置、Claude 网关、备份恢复 v2）。 -->
+<resources>
+    <string name="provAdvTitle">供应商高级设置</string>
+    <string name="provAdvProviderLabel">供应商</string>
+    <string name="provAdvKeysTitle">API 密钥</string>
+    <string name="provAdvActive">当前使用</string>
+    <string name="provAdvKeyLabel">密钥名称</string>
+    <string name="provAdvKeyValue">API 密钥值</string>
+    <string name="provAdvAddKey">添加密钥</string>
+    <string name="provAdvRemoveActiveKey">删除当前密钥</string>
+    <string name="provAdvBalanceTitle">余额查询</string>
+    <string name="provAdvBalanceUrl">余额查询地址</string>
+    <string name="provAdvBalancePath">余额 JSON 路径</string>
+    <string name="provAdvBalanceCheck">查询余额</string>
+    <string name="provAdvBalanceUnknown">余额未知（状态 %1$s），可重试。</string>
+    <string name="provAdvPinTitle">证书钉扎（TLS）</string>
+    <string name="provAdvPinAddress">供应商地址</string>
+    <string name="provAdvPinFingerprint">证书 SHA-256 指纹</string>
+    <string name="provAdvPinReview">核对证书指纹</string>
+    <string name="provAdvPinConfirmTitle">信任此证书指纹？</string>
+    <string name="provAdvPinAction">信任此证书</string>
+    <string name="provAdvPromptCacheTitle">发送 prompt_cache_key</string>
+    <string name="provAdvPromptCacheSupport">Chat Completions 默认关闭，Responses 默认开启；无状态网关拒绝该字段时可关闭。</string>
+    <string name="provAdvContextTitle">上下文窗口</string>
+    <string name="provAdvModelId">模型 ID</string>
+    <string name="provAdvContextWindow">上下文窗口（token）</string>
+    <string name="provAdvContextOutput">输出上限（token）</string>
+    <string name="provAdvSaveContext">保存上下文窗口</string>
+    <string name="provAdvClearContext">清除覆盖</string>
+    <string name="provAdvProblemNumber">请输入正整数。</string>
+    <string name="provAdvProblemTooLarge">数值过大。</string>
+    <string name="provAdvHeaderTitle">自定义请求头</string>
+    <string name="provAdvHeaderName">请求头名称</string>
+    <string name="provAdvHeaderValue">请求头值</string>
+    <string name="provAdvAddHeader">添加请求头</string>
+    <string name="provAdvTemplatesTitle">内置供应商模板</string>
+    <string name="provAdvHideTemplate">已隐藏 %1$s 个模板（打开开关可恢复）</string>
+</resources>

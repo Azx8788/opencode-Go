@@ -398,6 +398,7 @@ private fun rowGlyph(row: SettingsRowId) =
         SettingsRowId.ThisPhone -> KitIcons.phone
         SettingsRowId.ModelAndMode -> KitIcons.model
         SettingsRowId.Providers -> KitIcons.cloud
+        SettingsRowId.ProviderAdvanced -> KitIcons.settings
         SettingsRowId.Usage -> KitIcons.usage
         SettingsRowId.Tools -> KitIcons.tools
         SettingsRowId.Agents -> KitIcons.agent

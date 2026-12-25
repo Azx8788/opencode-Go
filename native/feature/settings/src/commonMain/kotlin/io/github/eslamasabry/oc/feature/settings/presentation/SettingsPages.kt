@@ -96,6 +96,7 @@ public enum class SettingsOutside {
     AppStorage,
     ModelAndMode,
     Providers,
+    ProviderAdvanced,
     Usage,
     Tools,
     Agents,

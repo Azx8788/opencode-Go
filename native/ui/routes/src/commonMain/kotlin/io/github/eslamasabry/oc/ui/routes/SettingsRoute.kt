@@ -36,4 +36,11 @@ public sealed interface SettingsRoute : AppRoute {
 
     /** s28: the keyboard shortcut list (Ctrl/⌘ + /, F: shortcuts.dart `ShowShortcutsHelpIntent`). */
     @Serializable public data object KeyboardShortcuts : SettingsRoute
+
+    /** Phase 2.1: named provider keys, balance, TLS pin, compatibility, context window and custom headers. */
+    @Serializable
+    public data class ProviderAdvanced(
+        val profileId: String,
+        val providerId: String = "openai",
+    ) : SettingsRoute
 }

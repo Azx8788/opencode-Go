@@ -15,6 +15,7 @@ public enum class SettingsRowId(public val tag: String, public val group: Settin
     ThisPhone("settings-this-phone", SettingsGroupId.Server),
     ModelAndMode("settings-model-mode", SettingsGroupId.Agent),
     Providers("settings-providers", SettingsGroupId.Agent),
+    ProviderAdvanced("settings-provider-advanced", SettingsGroupId.Agent),
     Usage("settings-usage", SettingsGroupId.Agent),
     Tools("settings-tools", SettingsGroupId.Agent),
     Agents("settings-agents", SettingsGroupId.Agent),
@@ -149,6 +150,8 @@ public object SettingsStructure {
                             SettingsDoor.Outside(SettingsOutside.ModelAndMode).takeIf { connected }
                         SettingsRowId.Providers ->
                             SettingsDoor.Outside(SettingsOutside.Providers).takeIf { connected }
+                        SettingsRowId.ProviderAdvanced ->
+                            SettingsDoor.Outside(SettingsOutside.ProviderAdvanced).takeIf { connected }
                         SettingsRowId.Usage -> SettingsDoor.Outside(SettingsOutside.Usage)
                         SettingsRowId.Tools ->
                             SettingsDoor.Outside(SettingsOutside.Tools).takeIf { connected }
