@@ -212,7 +212,9 @@ android {
         }
         create("benchmark") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            // Owner override: every install package (release and benchmark) uses the release lineage key when configured.
+            signingConfig =
+                if (releaseSigning.complete) signingConfigs.getByName("lineage") else signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             isDebuggable = false
             isMinifyEnabled = true
@@ -666,12 +668,7 @@ val verifyProductionLineage by tasks.registering {
     val signing = android.buildTypes.getByName("release").signingConfig
     val storeFile = signing?.storeFile
     val storeType = signing?.storeType ?: "PKCS12"
-    val publicBuild = oc.buildlogic.ReleaseVersionName.isPublicBuild(project)
     val officialCert = "6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC"
-    val testCert =
-        (providers.gradleProperty("ocTestCertSha256").orNull
-            ?: providers.environmentVariable("OC_TEST_CERT_SHA256").orNull)
-            ?.replace(":", "")?.trim()?.uppercase()?.takeIf { it.matches(Regex("[0-9A-F]{64}")) }
     val storePassword = signing?.storePassword
     val keyAlias = signing?.keyAlias
     val debugSigned = releaseDebugSigned
@@ -694,18 +691,17 @@ val verifyProductionLineage by tasks.registering {
             MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString("") {
                 "%02X".format(it.toInt() and 255)
             }
-        // Official lineage is the legacy OpenCode Plus release key (6EF379E5...). Non-public test builds may use the
-        // configured CI test certificate; a public build (-Poc.publicRelease=true) refuses test and debug keys.
-        val allowed = if (publicBuild || testCert == null) setOf(officialCert) else setOf(officialCert, testCert)
+        // Owner override: every release package uses the official OpenCode Plus signing key (6EF379E5...), public or not.
+        val allowed = setOf(officialCert)
         check(digest in allowed) {
-            if (publicBuild) "A public release must keep the official OpenCode Plus signing lineage (6EF379E5...)."
-            else "The release signer must be the official OpenCode Plus certificate or the configured test certificate."
+            "Every release package must use the official OpenCode Plus signing certificate (6EF379E5...), not a test key."
         }
     }
 }
 
 tasks.configureEach {
-    if (name.startsWith("package") && name.endsWith("Release")) dependsOn(verifyProductionLineage)
+    if (name.startsWith("package") && (name.endsWith("Release") || (releaseSigning.complete && name.endsWith("Benchmark"))))
+        dependsOn(verifyProductionLineage)
 }
 
 // Robolectric 4.17 reads jdk.internal.access.SharedSecrets on the JDK 21 launcher (as in :ui:shell's host tests).

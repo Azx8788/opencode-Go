@@ -90,6 +90,23 @@ class ReleaseShapeTest {
         assertFalse(build.contains("2D010C2103CB2F78ABAACA690EAD4D45F8003A6C0A02082CD2A2AE62FD18D0EC"), "Legacy CI never signs native")
     }
 
+    @Test
+    fun `E01-S01 every install package uses the release signing key and never the test or preview key`() {
+        val benchmark = block(build, "create(\"benchmark\")")
+        assertTrue(benchmark.contains("releaseSigning.complete"))
+        assertTrue(benchmark.contains("signingConfigs.getByName(\"lineage\")"))
+        assertTrue(build.contains("setOf(officialCert)"), "release lineage check accepts only the release certificate")
+        assertFalse(build.contains("setOf(officialCert, testCert)"), "release lineage check never falls back to a test cert")
+        val ci = RepoFiles.rootText(".github/workflows/native-ci.yml")
+        assertFalse(ci.contains("NATIVE_PREVIEW_KEYSTORE_B64"), "preview key secret is retired")
+        assertFalse(ci.contains("12de0107"), "old preview key fingerprint is retired")
+        assertTrue(ci.contains("6ef379e5e8f4356f2c8f3e0c21290692be6d94bfbc4b34d3bdf54ff089a7effc"))
+        assertTrue(ci.contains("OC_KEY_PROPERTIES=\$KEY_PROPERTIES"))
+        assertFalse(workflow.contains("TEST_CERT_SECRET"), "test mode never overrides expected cert with test cert")
+        assertTrue(workflow.contains("EXPECTED_CERT=\"\$PUBLIC_CI_CERT_SHA256\""))
+        assertTrue(workflow.contains("KEYSTORE_B64=\"\$OFFICIAL_KEYSTORE_B64\""))
+    }
+
     // ---- E01-S08 ----------------------------------------------------------------------------------------------------
 
     @Test
