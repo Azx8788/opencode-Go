@@ -36,4 +36,17 @@ public sealed interface SettingsRoute : AppRoute {
 
     /** s28: the keyboard shortcut list (Ctrl/⌘ + /, F: shortcuts.dart `ShowShortcutsHelpIntent`). */
     @Serializable public data object KeyboardShortcuts : SettingsRoute
+
+    /** Phase 2.1: named provider keys, balance, TLS pin, compatibility, context window and custom headers. */
+    @Serializable
+    public data class ProviderAdvanced(
+        val profileId: String,
+        val providerId: String = "openai",
+    ) : SettingsRoute
+
+    /** Phase 2.3: whole-device backup v2 export and import. */
+    @Serializable public data object Backup : SettingsRoute
+
+    /** Phase 2.3: read-only shelf of conversations kept by a v2 restore without server import. */
+    @Serializable public data object BackupShelf : SettingsRoute
 }

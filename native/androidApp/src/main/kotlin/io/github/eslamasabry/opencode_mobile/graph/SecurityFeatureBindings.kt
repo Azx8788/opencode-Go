@@ -63,6 +63,8 @@ object SecurityFeatureBindings {
             registerSecret("oc.agentHostSecret.", ":engine:agents")
             // Issue 147: a person's own provider for a phone agent (key in secure storage, endpoint and model here).
             OwnProviderSweep.register(this)
+            ProviderAdvancedSweep.register(this)
+            ClaudeGatewaySweep.register(this)
             OwnAgentSweep.register(this)
             io.github.eslamasabry.oc.engine.integrations.quota.CollectorRules.register(this)
             register(

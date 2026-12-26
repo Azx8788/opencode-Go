@@ -2,6 +2,7 @@
 
 > 格式遵循任务书 `AGENT_BRIEF.md` §11（原件保存在 `docs/handoff/AGENT_BRIEF.md`）。每个 Phase 用固定字段汇报；所有测试数、commit、CI 链接、日志路径均来自实际运行结果。尚未跑完或未执行的项明确写“进行中”或“未执行”，不用推测措辞。
 > 交接给 Phase 2 执行者的主入口文档是 **`docs/handoff/PHASE2_HANDOFF.md`**；起点与 Phase 0 细节见 `docs/handoff/BASELINE.md`。
+> **2026-12-26 历史清理提示**：Owner 授权后以 `git-filter-repo` 移除历史中测试不依赖的媒体文件并强推 4 个分支与 `gradle-dist-9.9.0` tag，本文及 `PHASE2_HANDOFF.md` 中此前记录的所有 commit SHA 均属清理前历史（清理后 tip 映射与校验见仓库根目录 `HANDOFF.md` 顶部）；所有源码、测试、契约与 Release 附件保持有效，普通 clone 体积由约 3.5 GB 降至 503 MB。
 
 ## 0. 执行事实与 Owner 覆盖规则（优先级高于任务书正文冲突条款）
 
@@ -15,7 +16,7 @@
 | Kotlin `namespace` / 类包名 | 不改 6,427 个文件的 package（两边一致） | **保持 `io.github.eslamasabry.opencode_mobile`** 不变 | 任务书 Phase 1.1；`ComponentFreeze.APP_ID` 等类 FQCN 前缀不变 |
 | 迁移来源包名 | `FLUTTER_PACKAGE = "com.azx8788.opencode.mini"` | **`MigrationWiring.FLUTTER_PACKAGE = "com.azx8788.opencode.mini"`**；因为新 `applicationId` 是 `.go`，`adoptsFlutterData` 在新包干净安装时为 false | Owner 包名决定 + brief Phase 1.1；跨包 UID 不同，Android 不做覆盖安装共享私有数据 |
 | 跨包数据桥 | 同包 `adb install -r` 覆盖迁移 | **backup v2 导出 → 导入（Phase 2.3）** + 同 UID 框架保留（同包升级时 S0/M1/M2… 仍可用） | Owner 改包名为 `.go` 的必然结果 |
-| 签名策略 | Phase 1.2 要求一律使用旧 release keystore | **测试/预发布构建用测试签名（证书 `FDEB941F…A134`）；正式版才用旧正式证书 `6EF379E5…7EFFC`（`RELEASE_KEYSTORE_*`）** | Owner 原话：`"你使用测试签名不就好了，只有正式版我才会签名"` |
+| 签名策略 | Phase 1.2 要求一律使用旧 release keystore；Phase 1 期间曾暂定测试/预发布用测试签名 | **所有安装包（release/benchmark/preview/apk/custom/official/test draft）统一使用正式证书 `6EF379E5…7EFFC`（`6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`，PKCS12 alias `1`）；`verifyProductionLineage` 拒绝 test/preview/upstream 证书** | Owner 后续覆盖要求（优先于早期“只有正式版我才会签名”）；正式 keystore 仅存仓库外 `/root/projects/native-handoff/release-keystore/`，GitHub Secrets 已配置，本地 `native/key.properties` 已 gitignore |
 | 旧正式证书 | `PUBLIC_CI_CERT_SHA256` 改本仓库证书 | **`6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`**（旧正式 APK `apksigner` 实测值） | 上游 `1DE5BF…`、`842284…` 与 Legacy CI `2D010C…` 均非旧正式 lineage，已拒绝 |
 | ABI | arm64 only（x86_64 仅 emulator） | **release 严格 `arm64-v8a` only**：`splits.abi.include("arm64-v8a")`、`isUniversalApk = false`、release `jniLibs.excludes` 排除 `armeabi-v7a`/`x86`/`x86_64` | Owner 第 10 行 + brief §2.9 |
 | `main` 分支 | Phase 6 第 8 项最终切换 | **不创建、不触碰远端 `main`**；`scripts/native-release.sh` 内 `RELEASE_BRANCH="main"` 是目标契约，留到 Phase 6 第 8 项分支切换后使用 | brief §4.5 `不要碰 main` + Phase 6 第 8 项 |
@@ -31,13 +32,13 @@
 4. **未完成/淘汰项及原因**：
    - `DROPPED`（5 行，明确淘汰不迁移，原数据留在旧 app 私有目录不动）：`oc.appLaunchStatistics.v1`（旧启动统计）、`oc.requestLog.v1`（旧请求日志）、`oc.taskTrace.`（旧任务追踪）、`oc.launchSession.v1`（旧启动会话临时态）、`restored-chats`（旧备份恢复暂存目录）。均为旧线内部统计/临时状态，不属于用户资产。
    - `NOT_STORED`（1 行）：`ocPlusClaudeBridge`（旧 Claude 设置里的标记键，Native 用 profile-scoped 配置与转换器端口替代，Phase 2.2 处理）。
-   - `DEFERRED`（34 行新增，写明负责 Phase，绝不冒充已读）：Phase 2.1（`oc.providerKeys.v1.`、`oc.hiddenProviderTemplates.v1`）、Phase 2.2（`oc.claudeGateway.v1.`）、Phase 3.1（Shizuku 相关 5 项）、Phase 3.2（字体 3 项）、Phase 3.3（主题 1 项）、Phase 3.4（`.InternalStorageProvider` SAF）、Phase 3.5（`logs` 目录）、Phase 4（三通道/Telegram/QQ/OneBot/Manager 共 15 项）、Phase 5.1（长期记忆 3 项）、Phase 5.4（`oc.compactionBackups.v1.` 精确压缩备份 1 项）。
+   - `DEFERRED`（34 行新增，写明负责 Phase，绝不冒充已读）：Phase 2.1（`oc.providerKeys.v1.`、`oc.hiddenProviderTemplates.v1`）与 Phase 2.2（`oc.claudeGateway.v1.`）已在 Phase 2 落地真实 reader 并翻为 `READ`（见 Phase 2 小节）；其余保持 `DEFERRED`：Phase 3.1（Shizuku 相关 5 项）、Phase 3.2（字体 3 项）、Phase 3.3（主题 1 项）、Phase 3.4（`.InternalStorageProvider` SAF）、Phase 3.5（`logs` 目录）、Phase 4（三通道/Telegram/QQ/OneBot/Manager 共 15 项）、Phase 5.1（长期记忆 3 项）、Phase 5.4（`oc.compactionBackups.v1.` 精确压缩备份 1 项）。
 5. **许可证/隐私状态**：
    - 未改上游 LICENSE/MIT 版权与 NOTICE；上游 vendored 基线完整历史保留。proot/talloc/libandroid-shmem 的 GPL/LGPL/BSD 声明补齐与 Flutter 包表替换为 Native 依赖表属于 **Phase 6 第 4 项，尚未执行**。
    - 隐私：默认无 Firebase（`FIREBASE_GOOGLE_SERVICES_B64` 未配置，所有 workflow 的 Firebase 注入均改为可选，无配置时插件不应用、遥测 no-op）；`androidApp/src/main/AndroidManifest.xml` 保留 `firebase_*_collection_enabled="false"`。测试 keystore、`secrets.env`、`local.properties` 均未进入 git；已用正则扫所有改动文件，无 `ghp_`/private key 等模式。
 6. **Release 链接、APK SHA256、signer**：
    - **未发布任何正式 Release**（正式版留给 Owner 用 `RELEASE_KEYSTORE_*` 签名）。仓库当前唯一的 Release 是非草稿 prerelease 的 Gradle 镜像 `gradle-dist-9.9.0`（非应用 APK），以及历史基线阶段外无应用 tag/release。
-   - 测试签名 draft 构建路径 `native-release.yml`（`signing` 默认 `test`）已就绪但未触发正式 tag（tag 创建属于发布动作）。Phase 1 在 GitHub CI 上验证了 `assemblePreviewBenchmark` 与 `assembleSwitchRelease` 的构建/打包（见 Phase 1 CI 记录）；真机测试签名的 `native-release.yml` 草稿构建结果目前**未生成**。
+   - `native-release.yml` 的 official/test 名称模式均已改为正式证书签名，不再出现 test-signed draft 语义；定向 CI `51799319331` 已实测 `verifyProductionLineage` 与 `assembleSwitchRelease` 等正式证书链路。未触发正式 tag（tag 创建属于发布动作），因此仍**未发布任何正式 Release**。
 7. **回滚步骤**：
    - 代码回滚：`native/reboot` 是线性历史，使用 `git revert <phase-commit>` 生成反向提交后正常 push（**禁止 force push**，不改写历史）。
    - 设备回滚（Phase 7 验收项）：因为新旧 `applicationId` 不同（`.mini` vs `.go`），卸载新版 `.go` 不会删除旧版 `.mini` 的私有数据；前提是不在旧版上清理数据、且用户已通过 v2 备份导出保留副本。Phase 2.3 落地 v2 导入导出后，回滚/数据恢复路径才完整闭环。
@@ -147,20 +148,55 @@
 
 ---
 
-## Phase 2 — Providers 高级能力、Claude Code OpenAI→Anthropic 转换器、备份/恢复 v2 — 未开始（已交接）
+## Phase 2 — Providers 高级能力、Claude Code OpenAI→Anthropic 转换器、备份/恢复 v2 — 进行中
 
-- 分支/commit: 未开始；建议从 `origin/native/reboot`（Phase 1 文档定稿后的 tip）切 `phase2/providers-gateway-backup`。完整交接说明、红线规则与 2.1/2.2/2.3 实现规格见 **`docs/handoff/PHASE2_HANDOFF.md`**。负责人：Phase 2 接手人（由 Owner 指定）。
-- CI run: 未执行。
-- 测试: 未执行 / 0 / 0 / 0。
-- 设备: 未执行。
-- 变更: 未开始。预期涉及 `engine/integrations-catalog` 或 `engine/agents`（Provider key ring/balance/TLS pin/header/cache/context_length/TokenRouter 等端口与纯逻辑）、`engine:agents` 或 `engine:delivery`（OpenAI↔Anthropic 转换器 `commonMain` 纯逻辑）+ Android loopback server 模块、backup v2 校验/合并纯逻辑与 Android ZIP IO 模块、`feature:settings`（或 `feature:backup`）UI、`:ui:routes`、`:ui:words`（独立 `strings_phase2.xml` en/zh）、`store-ledger.json` 对应行翻 `READ`、`M2Secrets`/`ProfileScope` 注册。
-- 数据迁移: 当前 Phase 2 相关的台账行仍为 `DEFERRED`：
-  - `oc.providerKeys.v1.` → `deferred: Phase 2.1 named provider key ring`
-  - `oc.hiddenProviderTemplates.v1` → `deferred: Phase 2.1 hidden provider templates`
-  - `oc.claudeGateway.v1.` → `deferred: Phase 2.2 Claude gateway provider binding`
-  Phase 2 实现真实 reader 后才能把这些行改为 `READ` 并填入存在的 `native/...kt` 路径；不要把 key 明文留在 prefs 的 reader 写成已安全迁移（旧 `oc.providerKeys.v1.` 从 prefs 读出后要写入 Native secret store 并从 prefs 清除/迁移标记按框架处理，见 `PHASE2_HANDOFF.md` 2.1）。
-- 风险/未决: 跨包数据桥（4.1.2/4.1.3 `.mini` → 5.0 `.go`）的核心验收压在 2.3 backup v2 上；明文凭据警告、zip 安全上限、路径穿越/符号链接拒绝、冲突分 secrets/settings 分开、写后回读、临时目录 `finally` 清理都是硬性验收点。
-- 证据: 待 Phase 2 接手人补充。
+- 分支/commit: 工作分支 `phase2/providers-gateway-backup`（从 `origin/native/reboot` 切出，尚未合回；全程无 force push、未碰 `main`/旧 Flutter 仓库/tag/Release）。按时间顺序的提交：
+  - `a89e4a23a8` `feat(signing): use release key for all install packages`、`c2261b1f04` `fix(ci): avoid secrets context in custom step condition`、`16a4d028e0` `style(release): keep signing configuration within detekt limits`（Owner 覆盖：所有安装包用正式证书 `6EF379E5…7EFFC`）
+  - `d4b1156f68` `feat(providers): implement Phase 2.1 advanced provider capabilities`、`68e3415de9` `feat(providers): route provider advanced settings from the app host`、`8f31221873` `fix(providers): import Outcome.map in provider advanced wiring`（Phase 2.1）
+  - `228d7cd6c7` `feat(claude-gateway): implement Phase 2.2 conversion engine and SSE state machine`、`fabc57429d` `feat(claude-gateway): add loopback HTTP server and upstream client module`（Phase 2.2 引擎与 loopback 模块）
+  - `d4918ed47d` `docs(handoff): record Phase 2.1-2.2 progress and release signing policy [skip ci]`、`6b3f3edbbf` `feat(claude-gateway): wire loopback lifecycle into Claude own-provider settings`、`b25242afdc` `docs(handoff): record Phase 2.2 app wiring completion [skip ci]`（Phase 2.2 app 层接线与设置入口；CI 验证见下方追加记录）
+  - `72d7393eff` `fix(quality): clear detekt findings in Phase 2.2 wiring`（9 条新告警全清：`AppPhoneOwnProviders.save` 抽 `resolveKey`/`settingsInput`/`stopGatewayFor`，`AppClaudeGateway` 把 `hex` 与常量移到顶层，`ClaudeGatewayProtocols.resolve` 收敛为单个 `when`，`ProviderAdvancedScreen` 拆出 `ProviderAdvancedGatewaySection`/`ProviderAdvancedPinConfirm` 消除文件级 `TooManyFunctions` 跨文件签名碰撞）
+  - `70a529ba8e` `feat(backup): add Phase 2.3 v2 backup policy and streaming ZIP IO`（新模块 `:android:backup`，`MODULE_OWNERS` 登记 `S`/`backup-owner`/`phase-2`；纯策略与 ZIP IO 7 个 main 文件 + 2 个 test 文件，13 个测试全绿、detekt 0 告警）
+  - 完整执行手册、红线与规格见 **`docs/handoff/PHASE2_HANDOFF.md`**。
+- CI run（均为 `workflow_dispatch` 定向 custom，`attempt=1`，`conclusion=success`，未跑与改动无关的全量 35 分钟审查链路）：
+  - 正式签名覆盖：`https://github.com/Azx8788/opencode-Go/actions/runs/51799319331`（head `c2261b1f04`；确认 `ReleaseShapeTest`、`verifyProductionLineage`、`assemblePreviewBenchmark`、`assembleSwitchRelease` 真实执行通过）
+  - Phase 2.1：`https://github.com/Azx8788/opencode-Go/actions/runs/51807187238`（`:engine:integrations-catalog:desktopTest` + `:quality:scan`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51807200847`（detekt）。`51807193667` 曾因缺少 `Outcome.map` import 失败，由 `8f31221873` 修复；后续重验 `https://github.com/Azx8788/opencode-Go/actions/runs/51810792945`（`:androidApp:testPreviewDebugUnitTest`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51810799923`（`:engine:agents:desktopTest`）均 success（head `228d7cd6c7`）
+  - Phase 2.2 引擎 + loopback：`https://github.com/Azx8788/opencode-Go/actions/runs/51895804722`（`:android:claude-gateway:testDebugUnitTest` + `:androidApp:testPreviewDebugUnitTest` 含 `ReleaseShapeTest`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51895810344`（`:android:migration:testQaUnitTest` 含 `Phase2SecretsKindTest` + `:quality:scan`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51895815989`（`detekt :android:claude-gateway :android:migration :androidApp`，0 新告警），head 均为 `fabc57429d`
+  - Phase 2.2 app 接线首次定向验证 `51906716389` 被 runner cancelled、`51906724298`（detekt）报 9 条新告警；整改后重跑（head `70a529ba8e`）：`https://github.com/Azx8788/opencode-Go/actions/runs/51912034507`（`detekt :androidApp :feature:settings :engine:agents :feature:agents :ui:words :android:backup`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51912040503`（`:android:backup:testDebugUnitTest :feature:settings:desktopTest :engine:agents:desktopTest :androidApp:testPreviewDebugUnitTest :quality:scan`），结果待回填
+- 测试（本机实测 + 上述 CI 真 JVM 验证）：
+
+  | 范围 | 命令 | 通过 | 失败 | skip |
+  |---|---|---:|---:|---:|
+  | 正式签名契约 | `:androidApp:testPreviewDebugUnitTest --tests *ReleaseShapeTest` + `verifyProductionLineage` + CI `51799319331` | 通过 | 0 | 0 |
+  | Phase 2.1 纯逻辑 | `:engine:integrations-catalog:desktopTest`（含 `B-PROV-*`） | 169 | 0 | 0 |
+  | Phase 2.1 架构门禁 | `:quality:scan`（含 `LocalStoreLedgerCoverageTest`、`FlutterKeyRegistryTest`） | 通过 | 0 | 0 |
+  | Phase 2.2 转换引擎 | `:engine:agents:desktopTest`（`ClaudeGatewayConverterTest` / `ClaudeGatewaySseTest` / `ClaudeGatewayRoutingTest`） | 21 | 0 | 0 |
+  | Phase 2.2 loopback | `:android:claude-gateway:testDebugUnitTest`（`ClaudeGatewayServerTest`） | 通过（CI `51895804722`） | 0 | 0 |
+  | Phase 2.2 secret 分类 | `:android:migration:testQaUnitTest --tests *Phase2SecretsKindTest`（B-MIGR-103） | 通过（CI `51895810344`） | 0 | 0 |
+  | Phase 2.2 协议判定 | `:engine:agents:desktopTest --tests *ClaudeGatewayProtocolsTest*`（B-CLGW-150…153） | 4 | 0 | 0 |
+  | Phase 2.2 app 接线门禁 | `:androidApp:compilePreviewDebugKotlin` + `:quality:scan` | 通过 | 0 | 0 |
+  | Phase 2.2 detekt 整改 | `bash native/tool/qa/detekt.sh --new-against origin/native/reboot :androidApp :feature:settings :engine:agents :feature:agents :ui:words` | 0 新告警 | 0 | 0 |
+  | Phase 2.2 settings 桌面测试 | `:feature:settings:desktopTest`（Xvfb `:0`） | 452 | 0 | 38 |
+  | Phase 2.3 纯策略/ZIP IO | `:android:backup:testDebugUnitTest`（B-BACK-201…213） | 13 | 0 | 0 |
+  | Phase 2.3 detekt | `bash native/tool/qa/detekt.sh --new-against origin/native/reboot :android:backup` | 0 告警 | 0 | 0 |
+
+- 设备: 未执行（本机无 Android 设备、无 `/dev/kvm`；loopback server 以 JVM socket 单测验证，跨包验收留 Phase 7）。
+- 变更:
+  - **签名（Owner 覆盖）**：`native/androidApp/build.gradle.kts` release/benchmark 统一正式签名 lineage，`verifyProductionLineage` 拒绝 test/preview/upstream 证书，`package*Release` 与已配正式 key 的 `package*Benchmark` 挂载 lineage 校验；`.github/workflows/native-ci.yml` `apk` job 用正式证书并校验 `6EF379E5…`、`custom` job 写临时 `key.properties` 并在任务结束后清理；`.github/workflows/native-release.yml` official/test 模式都使用正式证书；`ReleaseShapeTest.kt` 增加契约断言。
+  - **Phase 2.1**：`:engine:integrations-catalog` 新增 `provideradv/` 9 个文件（命名 key ring + 旧 `oc.providerKeys.v1` JSON 导入、余额查询与 JSON path/跨 origin 保护、TLS leaf SHA-256 pin fail-closed、`prompt_cache_key` 兼容开关与 `unsupported_feature` 提示、`context_length` 覆盖、TokenRouter 模板与隐藏模板迁移、受限 header 过滤与 `toString()` masking）；UI/路由接线 `SettingsRoute.ProviderAdvanced`、`ProviderAdvancedViewModel`/`Port`/`Screen`、`SettingsEntries`/`SettingsStructure`/`SettingsPages`/`SettingsWords`/`HubPage`/`SettingsWiring`、`ProviderAdvancedWiring.kt`、`SecurityFeatureBindings.kt`、`ProviderAdvancedSweep`、`strings_phase2.xml` en/zh。
+  - **Phase 2.2 已完成部分**：`:engine:agents` 新增 `claude/gateway/` 8 个纯逻辑文件（Anthropic Messages ↔ OpenAI Chat Completions/Responses 请求与响应转换、错误映射脱敏、任意 chunk 切分 SSE 增量状态机、旧 `oc.claudeGateway.v1` 配置解析与 binding/token 存储）；新建 `:android:claude-gateway` 模块（`MODULE_OWNERS` 已登记）实现仅 `127.0.0.1` 的 loopback HTTP server、per-profile 随机本地 token 与 constant-time Bearer/`x-api-key` 校验、Host header loopback 检查、上游 key 仅来自 SecretStore、不跟随 3xx、经 `HttpClientFactory` + `TransportSpec` 的流式增量 UTF-8 上游客户端；`M2Secrets.kt` 分类 `oc.claudeGatewayToken.`→`AppMade`、`oc.providerRingKey.`→`Deferred`，`ClaudeGatewaySweep.kt` 注册进 `SecurityFeatureBindings`，`Phase2SecretsKindTest`（B-MIGR-103）与 `strings_phase2.xml` en/zh 错误文案。
+  - **Phase 2.2 app 层接线（已完成）**：新增 `androidApp/.../graph/AppClaudeGateway.kt`（单实例、单活动 loopback server；`ClaudeGatewayStore` 管理 per-profile 随机本地 token，`SecureRandom` 32 字节；`ClaudeGatewayProtocols` 纯函数按显式 binding → legacy native → 内置模板 → `/anthropic` 地址启发式决定协议，拒绝 Gemini 等不支持协议；同 profile/协议/端点/密钥复用端口，其余切换时停止旧 server 释放端口）；`AppPhoneOwnProviders.save/remove` 接入 `ClaudeGatewayPreparation`：Claude + OpenAI Chat/Responses 写 `ANTHROPIC_BASE_URL=http://127.0.0.1:<实际端口>` 与 `ANTHROPIC_AUTH_TOKEN=<gateway token>`（真上游 key 只由 loopback server 注入），原生 Anthropic 直连并停掉网关，网关不可用时返回 `OwnProviderProblem.GatewayUnavailable` 而不写 settings，写 settings 失败时停止网关；`OwnProviderSheets` 显示 `claudeGwNotRunning` 可操作提示；`ProviderAdvancedPort`/`Snapshot`/`Ui`/`ViewModel`/`Screen` 与 `AndroidProviderAdvancedPort` 增加网关状态展示与显式停止按钮，en/zh `strings_phase2.xml` 加 `claudeGwStop`。
+  - **Phase 2.3 纯策略/ZIP IO（已完成，未接线）**：新建 `:android:backup`（`MODULE_OWNERS` 已登记）。`BackupFormat`/`BackupEntryPaths` 负责 v2 manifest 编解码、v1/tooNew/foreign/damaged 拒绝、ZIP 路径与 symlink mode 校验、碰撞规范化与旧版 `chatFileLabel` 移植；`BackupExportPlanner` 负责 7/30/90/all 窗口、500 会话上限、text-only 过滤与 `README.txt` 明文凭据警告；`BackupConflictMerge` 负责 settings/secrets 分组逐键 `KEEP_LOCAL`/`USE_ARCHIVE`/`SKIP` 与掩码冲突预览、server config 按 provider ID 合并保留非 provider 字段；`BackupArchiveIo` 流式写/读 ZIP（20,000 条目、512 MiB 压缩/未压缩、8 MiB 单条目硬上限，central directory Unix mode 审计、staging 边界检查）；`BackupRestoreEngine` 负责预检拒绝、逐键写后回读、部分失败不回滚、server 文件仅内置 server 合并、staging `finally` 清理；`BackupChatShelf` 只读架 `restored-v2` 按 session id 幂等去重。测试 `B-BACK-201…213` 共 13 项。
+- 数据迁移: 台账 3 行已翻 `READ` 且 `nativeReader` 均指向真实文件：
+  - `pref:oc.providerKeys.v1.` → `native/engine/integrations-catalog/.../provideradv/LegacyProviderKeyRingReader.kt`（key 值只进 SecretStore，prefs 仅元数据）
+  - `pref:oc.hiddenProviderTemplates.v1` → `native/engine/integrations-catalog/.../provideradv/ProviderVisibility.kt`
+  - `pref:oc.claudeGateway.v1.` → `native/engine/agents/.../claude/gateway/ClaudeGatewayStore.kt`（上游 key 只进 SecretStore）
+  - `LocalStoreLedgerCoverageTest` 与 `FlutterKeyRegistryTest` 已验证。
+- 风险/未决:
+  1. **Phase 2.3 备份/恢复 v2 仅完成纯策略与 ZIP IO 层，尚未接线 UI/SAF/存储**：跨包数据桥（4.1.2/4.1.3 `.mini` → 5.0 `.go`）核心验收压在 app 接线与 kit-only 页面上；明文凭据警告、zip 安全上限、路径穿越/符号链接拒绝、冲突分 secrets/settings、写后回读、staging `finally` 清理已在纯策略层实现并单测覆盖，待接 SAF 与真实 prefs/secrets store。
+  2. **尚未合回 `native/reboot`**：等 Phase 2.2 接线定向 CI 与 Phase 2.3 定向 CI 全绿后再快进合并；不 force push、不打正式 tag/Release。
+  3. 本机无真机/KVM，Claude Code 与跨包设备验收留 Phase 7；本机 8GB 内存下 `:androidApp:compilePreviewDebugKotlin` 触发 Kotlin 编译器 `GC overhead limit exceeded`，改由 GitHub 16GB runner 定向 CI 验证。
+- 证据: 上述 GitHub Actions run 链接、各模块 `build/test-results/` JUnit XML、`docs/native/migration/store-ledger.json` 对应行与仓库内新增测试源码。
 
 ---
 

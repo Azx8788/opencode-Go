@@ -486,19 +486,32 @@ jobs:
           for p in $(pgrep -f GradleDaemon || true); do
             if ls -l "/proc/$p/fd" 2>/dev/null | grep -q "$GITHUB_WORKSPACE/native/"; then kill -9 "$p" 2>/dev/null || true; fi
           done
-      - name: Preview signing key (pre-release builds only; owner-approved 2026-11-08)
+      - name: Release signing key for install packages
         env:
-          KEYSTORE_B64: ${{ secrets.NATIVE_PREVIEW_KEYSTORE_B64 }}
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          KEYSTORE: ${{ runner.temp }}/native-ci-release.p12
+          KEY_PROPERTIES: ${{ runner.temp }}/native-ci-key.properties
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            mkdir -p "$RUNNER_TEMP/android-home"
-            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/android-home/debug.keystore"
-            echo "ANDROID_USER_HOME=$RUNNER_TEMP/android-home" >> "$GITHUB_ENV"
-            echo "preview key installed"
-          else
-            echo "no preview key secret: the APK is signed with the runner's own debug key"
+          set -euo pipefail
+          umask 077
+          if [ -z "$RELEASE_KEYSTORE_B64" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 is required: every install package is signed with the release key"
+            exit 1
           fi
-      - name: Build previewBenchmark APK (preview-signed, lintVital skipped)
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > "$KEYSTORE"
+          printf '%s\n' \
+            "storeFile=$KEYSTORE" \
+            "storePassword=$RELEASE_STORE_PASSWORD" \
+            "keyAlias=$RELEASE_KEY_ALIAS" \
+            "keyPassword=$RELEASE_KEY_PASSWORD" \
+            "storeType=PKCS12" \
+            > "$KEY_PROPERTIES"
+          echo "OC_KEY_PROPERTIES=$KEY_PROPERTIES" >> "$GITHUB_ENV"
+          echo "release signing key installed"
+      - name: Build previewBenchmark APK (release-key signed, lintVital skipped)
         run: |
           cat > "$RUNNER_TEMP/no-lint-vital.init.gradle" <<'EOT'
           allprojects { tasks.configureEach { if (name.startsWith("lintVital")) enabled = false } }
@@ -506,16 +519,26 @@ jobs:
           set -o pipefail
           tool/ci/gradle_retry.sh "$RUNNER_TEMP/apk.log" :androidApp:assemblePreviewBenchmark :benchmark:assembleBenchmark -I "$RUNNER_TEMP/no-lint-vital.init.gradle" $GRADLE_FLAGS
       - name: Check the APK signer
-        env:
-          HAS_KEY: ${{ secrets.NATIVE_PREVIEW_KEYSTORE_B64 != '' }}
         run: |
-          apk=$(ls androidApp/build/outputs/apk/preview/benchmark/*.apk | head -1)
+          set -euo pipefail
+          expected="6ef379e5e8f4356f2c8f3e0c21290692be6d94bfbc4b34d3bdf54ff089a7effc"
           bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          signer=$("$bt/apksigner" verify --print-certs "$apk" | grep -m1 'SHA-256' | awk '{print $NF}')
-          echo "signer ${signer:0:8}"
-          if [ "$HAS_KEY" = "true" ] && [ "${signer:0:8}" != "12de0107" ]; then
-            echo "::error::APK is not signed with the preview key"; exit 1
-          fi
+          found=0
+          while IFS= read -r apk; do
+            [ -n "$apk" ] || continue
+            found=1
+            certs=$("$bt/apksigner" verify --print-certs "$apk")
+            signers=$(printf '%s\n' "$certs" | sed -n 's/^.*certificate SHA-256 digest:[[:space:]]*//p' | tr 'A-F' 'a-f' | sort -u)
+            if [ "$signers" != "$expected" ]; then
+              echo "::error::$(basename "$apk") is not signed with the release key 6ef379e5…"
+              exit 1
+            fi
+            echo "ok $(basename "$apk") signer ${signers:0:8}…"
+          done < <(find androidApp/build/outputs/apk/preview/benchmark -name '*.apk' -type f)
+          [ "$found" -eq 1 ] || { echo "::error::no preview benchmark APK to check"; exit 1; }
+      - name: Remove signing files
+        if: always()
+        run: rm -rf "${{ runner.temp }}/native-ci-key.properties" "${{ runner.temp }}/native-ci-release.p12"
       - name: Upload APK
         # Only on request (apk=true or apk_only), on main/native/reboot and on tags: a quick lane's 100 MB APK was 93% of a day's artifacts.
         if: ${{ inputs.apk == true || inputs.apk_only == true || github.ref_name == 'main' || github.ref_name == 'native/reboot' || startsWith(github.ref, 'refs/tags/') }}
@@ -583,6 +606,30 @@ jobs:
           for p in $(pgrep -f GradleDaemon || true); do
             if ls -l "/proc/$p/fd" 2>/dev/null | grep -q "$GITHUB_WORKSPACE/native/"; then kill -9 "$p" 2>/dev/null || true; fi
           done
+      - name: Release signing key for custom install packages
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          KEYSTORE: ${{ runner.temp }}/native-ci-release.p12
+          KEY_PROPERTIES: ${{ runner.temp }}/native-ci-key.properties
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "$RELEASE_KEYSTORE_B64" ]; then
+            echo "No RELEASE_KEYSTORE_BASE64 secret: custom tasks run without a release key file."
+            exit 0
+          fi
+          printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > "$KEYSTORE"
+          printf '%s\n' \
+            "storeFile=$KEYSTORE" \
+            "storePassword=$RELEASE_STORE_PASSWORD" \
+            "keyAlias=$RELEASE_KEY_ALIAS" \
+            "keyPassword=$RELEASE_KEY_PASSWORD" \
+            "storeType=PKCS12" \
+            > "$KEY_PROPERTIES"
+          echo "OC_KEY_PROPERTIES=$KEY_PROPERTIES" >> "$GITHUB_ENV"
       - name: Run the custom tasks
         shell: bash
         env:
@@ -599,6 +646,9 @@ jobs:
               exit 0 ;;
           esac
           tool/ci/gradle_retry.sh "$RUNNER_TEMP/custom.log" ${{ inputs.tasks }} $GRADLE_FLAGS
+      - name: Remove custom signing files
+        if: always()
+        run: rm -rf "${{ runner.temp }}/native-ci-key.properties" "${{ runner.temp }}/native-ci-release.p12"
       - name: Pack the goldens this run changed or added (a record run's result)
         if: always()
         working-directory: ${{ github.workspace }}

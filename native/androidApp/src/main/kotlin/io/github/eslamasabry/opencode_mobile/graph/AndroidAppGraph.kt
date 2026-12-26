@@ -31,6 +31,7 @@ interface AndroidAppGraph : ViewModelGraph {
     val previewRuntime: PreviewRuntime
     val composerFiles: AndroidComposerFiles
     val androidSessionImportFiles: AndroidSessionImportFiles
+    val androidBackupPort: AndroidBackupPort
     val connections: ConnectionRegistry
     val shell: ShellDependencies
 

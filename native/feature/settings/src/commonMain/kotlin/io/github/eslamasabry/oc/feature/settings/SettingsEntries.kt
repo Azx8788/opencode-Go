@@ -18,12 +18,18 @@ import io.github.eslamasabry.oc.feature.settings.automation.AutomationSection
 import io.github.eslamasabry.oc.feature.settings.automation.AutomationViewModel
 import io.github.eslamasabry.oc.feature.settings.monitor.MonitoringSection
 import io.github.eslamasabry.oc.feature.settings.monitor.MonitoringViewModel
+import io.github.eslamasabry.oc.feature.settings.presentation.BackupShelfViewModel
+import io.github.eslamasabry.oc.feature.settings.presentation.BackupViewModel
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsHost
 import io.github.eslamasabry.oc.feature.settings.presentation.PermissionSettingsViewModel
+import io.github.eslamasabry.oc.feature.settings.presentation.ProviderAdvancedViewModel
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsPage
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsViewModel
+import io.github.eslamasabry.oc.feature.settings.ui.BackupScreen
+import io.github.eslamasabry.oc.feature.settings.ui.BackupShelfScreen
 import io.github.eslamasabry.oc.feature.settings.ui.SettingsCapabilityFlows
 import io.github.eslamasabry.oc.feature.settings.ui.PermissionSettingsScreen
+import io.github.eslamasabry.oc.feature.settings.ui.ProviderAdvancedScreen
 import io.github.eslamasabry.oc.feature.settings.ui.SettingsScreen
 import io.github.eslamasabry.oc.ui.kit.modal.KitBackGuard
 import io.github.eslamasabry.oc.ui.routes.EntryInstaller
@@ -38,6 +44,27 @@ import io.github.eslamasabry.oc.ui.routes.SettingsRoute
 @ContributesIntoSet(AppScope::class, binding = binding<EntryInstaller>())
 public class SettingsEntries(private val host: SettingsHost) : EntryInstaller {
     override fun EntryProviderScope<NavKey>.install() {
+        entry<SettingsRoute.Backup> {
+            val vm = metroViewModel<BackupViewModel>()
+            val state by vm.state.collectAsStateWithLifecycle()
+            BackupScreen(state, vm, onBack = vm::back)
+        }
+        entry<SettingsRoute.BackupShelf> {
+            val vm = metroViewModel<BackupShelfViewModel>()
+            val state by vm.state.collectAsStateWithLifecycle()
+            BackupShelfScreen(state, vm, onBack = vm::back)
+        }
+        entry<SettingsRoute.ProviderAdvanced> { route ->
+            val vm =
+                assistedMetroViewModel<
+                    ProviderAdvancedViewModel,
+                    ProviderAdvancedViewModel.Factory,
+                > {
+                    create(route)
+                }
+            val state by vm.state.collectAsStateWithLifecycle()
+            ProviderAdvancedScreen(state, vm)
+        }
         entry<SettingsRoute.Permissions> { route ->
             val vm =
                 assistedMetroViewModel<

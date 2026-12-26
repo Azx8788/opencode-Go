@@ -8,9 +8,9 @@
 #   official: signs with the official OpenCode Plus release keystore (RELEASE_KEYSTORE_* secrets), requires certificate
 #             SHA-256 == PUBLIC_CI_CERT_SHA256 (the legacy OpenCode Plus signer 6EF379E5...), builds the plain public
 #             version name (-Poc.publicRelease=true) and runs identity_gate.sh against the official certificate.
-#   test:     signs with the CI test keystore (SIGNING_KEYSTORE_* or TEST_KEYSTORE_* secrets), verifies the certificate
-#             against TEST_CERT_SHA256 / SIGNING_CERT_SHA256, builds <name>-test.<code> (-Poc.publicRelease=false) and
-#             runs identity_gate.sh --test-build against the test certificate. Output title is marked (test-signed draft).
+#   test:     also signs with the release keystore (RELEASE_KEYSTORE_* secrets, certificate SHA-256 6EF379E5... per owner
+#             override that every install package uses the release key), builds <name>-test.<code>
+#             (-Poc.publicRelease=false) and runs identity_gate.sh --test-build against the release certificate.
 #
 # Firebase is optional: FIREBASE_GOOGLE_SERVICES_B64 is only installed when non-empty; without it telemetry stays no-op.
 # Fails closed on missing signing secrets, wrong certificate, missing R8 mapping, non-arm64 APK or identity gate failure.
@@ -53,31 +53,20 @@ jobs:
           OFFICIAL_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
           OFFICIAL_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           OFFICIAL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          TEST_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 || secrets.TEST_KEYSTORE_BASE64 }}
-          TEST_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD || secrets.TEST_STORE_PASSWORD }}
-          TEST_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS || secrets.TEST_KEY_ALIAS }}
-          TEST_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD || secrets.TEST_KEY_PASSWORD }}
-          TEST_CERT: ${{ secrets.SIGNING_CERT_SHA256 || secrets.TEST_CERT_SHA256 }}
         run: |
           set -euo pipefail
           missing=()
-          if [ "$SIGNING_MODE" = "official" ]; then
+          if [ "$SIGNING_MODE" = "official" ] || [ "$SIGNING_MODE" = "test" ]; then
             [ -n "$OFFICIAL_KEYSTORE_B64" ]   || missing+=(RELEASE_KEYSTORE_BASE64)
             [ -n "$OFFICIAL_STORE_PASSWORD" ] || missing+=(RELEASE_STORE_PASSWORD_or_RELEASE_KEYSTORE_PASSWORD)
             [ -n "$OFFICIAL_KEY_ALIAS" ]      || missing+=(RELEASE_KEY_ALIAS)
             [ -n "$OFFICIAL_KEY_PASSWORD" ]   || missing+=(RELEASE_KEY_PASSWORD)
-          elif [ "$SIGNING_MODE" = "test" ]; then
-            [ -n "$TEST_KEYSTORE_B64" ]   || missing+=(SIGNING_KEYSTORE_BASE64)
-            [ -n "$TEST_STORE_PASSWORD" ] || missing+=(SIGNING_STORE_PASSWORD)
-            [ -n "$TEST_KEY_ALIAS" ]      || missing+=(SIGNING_KEY_ALIAS)
-            [ -n "$TEST_KEY_PASSWORD" ]   || missing+=(SIGNING_KEY_PASSWORD)
-            [ -n "$TEST_CERT" ]           || missing+=(SIGNING_CERT_SHA256_or_TEST_CERT_SHA256)
           else
             echo "::error::Unknown signing mode '$SIGNING_MODE'"
             exit 1
           fi
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Native release blocked: repository secrets not set for $SIGNING_MODE signing: ${missing[*]}"
+            echo "::error::Native release blocked: release signing secrets not set for $SIGNING_MODE: ${missing[*]}"
             exit 1
           fi
           echo "Firebase secret present: $([ -n "${{ secrets.FIREBASE_GOOGLE_SERVICES_B64 }}" ] && echo yes || echo no) (optional)"
@@ -179,31 +168,22 @@ jobs:
           OFFICIAL_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
           OFFICIAL_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           OFFICIAL_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          TEST_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 || secrets.TEST_KEYSTORE_BASE64 }}
-          TEST_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD || secrets.TEST_STORE_PASSWORD }}
-          TEST_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS || secrets.TEST_KEY_ALIAS }}
-          TEST_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD || secrets.TEST_KEY_PASSWORD }}
-          TEST_CERT_SECRET: ${{ secrets.SIGNING_CERT_SHA256 || secrets.TEST_CERT_SHA256 }}
           KEYSTORE: ${{ runner.temp }}/native-release.jks
           KEY_PROPERTIES: ${{ runner.temp }}/native-key.properties
         run: |
           set -euo pipefail
           umask 077
-          if [ "$SIGNING_MODE" = "official" ]; then
-            KEYSTORE_B64="$OFFICIAL_KEYSTORE_B64"
-            STORE_PASSWORD="$OFFICIAL_STORE_PASSWORD"
-            KEY_ALIAS="$OFFICIAL_KEY_ALIAS"
-            KEY_PASSWORD="$OFFICIAL_KEY_PASSWORD"
-            EXPECTED_CERT="$PUBLIC_CI_CERT_SHA256"
-            STORE_TYPE="PKCS12"
-          else
-            KEYSTORE_B64="$TEST_KEYSTORE_B64"
-            STORE_PASSWORD="$TEST_STORE_PASSWORD"
-            KEY_ALIAS="$TEST_KEY_ALIAS"
-            KEY_PASSWORD="$TEST_KEY_PASSWORD"
-            EXPECTED_CERT="$(printf '%s' "$TEST_CERT_SECRET" | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-            STORE_TYPE="PKCS12"
+          if [ "$SIGNING_MODE" != "official" ] && [ "$SIGNING_MODE" != "test" ]; then
+            echo "::error::Unknown signing mode '$SIGNING_MODE'"
+            exit 1
           fi
+          # Owner override: official and test-name builds all sign with the release key 6EF379E5....
+          KEYSTORE_B64="$OFFICIAL_KEYSTORE_B64"
+          STORE_PASSWORD="$OFFICIAL_STORE_PASSWORD"
+          KEY_ALIAS="$OFFICIAL_KEY_ALIAS"
+          KEY_PASSWORD="$OFFICIAL_KEY_PASSWORD"
+          EXPECTED_CERT="$PUBLIC_CI_CERT_SHA256"
+          STORE_TYPE="PKCS12"
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"
           # Refuse before building if the keystore is not the expected lineage. Values and passwords are never printed.
           actual="$(OC_STORE_PASSWORD="$STORE_PASSWORD" keytool -J-Duser.language=en -list -v \
@@ -312,7 +292,7 @@ jobs:
             native/tool/release/identity_gate.sh --expect-signer "$PUBLIC_CI_CERT_SHA256" \
               --version-code "$CODE" --version-name "$BUILT_NAME" --plain-release "$RUNNER_TEMP"/native-release/*.apk
           else
-            native/tool/release/identity_gate.sh --expect-signer "$EXPECTED_CERT" \
+            native/tool/release/identity_gate.sh --expect-signer "$PUBLIC_CI_CERT_SHA256" \
               --version-code "$CODE" --version-name "$BUILT_NAME" --test-build "$RUNNER_TEMP"/native-release/*.apk
           fi
 
@@ -336,7 +316,7 @@ jobs:
           if [ "$SIGNING_MODE" = "official" ]; then
             title="OpenCode Plus ${TAG#v}"
           else
-            title="OpenCode Plus ${TAG#v} (test-signed draft)"
+            title="OpenCode Plus ${TAG#v} (test-name draft, release-key signed)"
           fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             # Only a draft reaches here (checked above); replace its files with this build's.

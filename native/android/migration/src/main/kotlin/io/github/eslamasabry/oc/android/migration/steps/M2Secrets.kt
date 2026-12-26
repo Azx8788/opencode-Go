@@ -44,6 +44,7 @@ internal enum class SecretKind(val reentry: ReentryKind?, val flagName: String?)
                 name.startsWith("oc.agentHostSecret.") -> AppMade to idAfter("oc.agentHostSecret.")
                 name.startsWith("oc.quotaToken.") -> AppMade to idAfter("oc.quotaToken.")
                 name.startsWith("oc.teamEngineAuth.") -> AppMade to idAfter("oc.teamEngineAuth.")
+                name.startsWith("oc.claudeGatewayToken.") -> AppMade to idAfter("oc.claudeGatewayToken.")
                 name.startsWith("oc.factsbook") -> Deferred to null
                 name.startsWith("oc.a2aBearer.") -> Dropped to null
                 // OpenCode Plus local secure keys (Phase 1 §1.5 explicit registration): copied under the same key
@@ -56,6 +57,7 @@ internal enum class SecretKind(val reentry: ReentryKind?, val flagName: String?)
                 name.startsWith("oc.channels.") -> Deferred to null
                 name.startsWith("oc.longTermMemory.") -> Deferred to null
                 name.startsWith("oc.providerKeys.") -> Deferred to null
+                name.startsWith("oc.providerRingKey.") -> Deferred to null
                 else -> Other to null
             }
         }

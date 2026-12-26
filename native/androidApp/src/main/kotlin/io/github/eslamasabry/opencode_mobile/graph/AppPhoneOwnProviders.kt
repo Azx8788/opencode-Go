@@ -20,6 +20,7 @@ import io.github.eslamasabry.oc.core.data.scope.ProfileScope
 import io.github.eslamasabry.oc.core.security.Redactor
 import io.github.eslamasabry.oc.engine.agents.AgentId
 import io.github.eslamasabry.oc.engine.agents.AgentKeys
+import io.github.eslamasabry.oc.engine.agents.providers.OwnProvider
 import io.github.eslamasabry.oc.engine.agents.providers.OwnProviderAgents
 import io.github.eslamasabry.oc.engine.agents.providers.OwnProviderKeys
 import io.github.eslamasabry.oc.engine.agents.providers.OwnProviderProblem
@@ -75,6 +76,8 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
     private val redactor: Redactor,
     private val providerAuth: ProviderAuthRefresh,
     private val appScope: AppCoroutineScope,
+    // Phase 2.2: OpenAI-wire providers reach Claude Code through the loopback translation gateway.
+    private val gateway: AppClaudeGateway,
 ) : PhoneOwnProviders {
     private val lane = Mutex()
     private val linux by lazy { BuiltinLinux.get(app) }
@@ -127,7 +130,6 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
 
     override suspend fun save(agent: String, endpoint: String, key: String, model: String): Outcome<OwnProviderSave> =
         lane.withLock {
-            if (key.isNotEmpty()) redactor.registerSecret(key)
             val owner = phone.state.value.owner ?: return@withLock Outcome.Failed(Failure.Unexpected())
             // AUTH-04: before any read or write of a store or the agent's settings.
             if (linkedTo(owner) != null) return@withLock Outcome.Ok(OwnProviderSave.Refused(OwnProviderProblem.Linked))
@@ -135,11 +137,9 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
             val store = store(owner)
             // Saving without replacing the key keeps the saved one.
             val typed =
-                key.ifEmpty {
-                    when (val kept = store.key(owner, id)) {
-                        is Outcome.Failed -> return@withLock kept
-                        is Outcome.Ok -> kept.value.orEmpty()
-                    }
+                when (val resolved = resolveKey(store, owner, id, key)) {
+                    is Outcome.Failed -> return@withLock resolved
+                    is Outcome.Ok -> resolved.value
                 }
             OwnProviderRules.problem(id, endpoint, typed, model)?.let {
                 return@withLock Outcome.Ok(OwnProviderSave.Refused(it))
@@ -149,8 +149,19 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
                 is Outcome.Ok -> Unit
             }
             val provider = store.read(owner)[id] ?: return@withLock Outcome.Failed(Failure.Unexpected())
-            when (val written = writeSettings(owner, id, OwnProviderScript.apply(provider, typed))) {
-                is Outcome.Failed -> written
+            val stdin =
+                when (val prepared = settingsInput(gateway, owner, id, provider, typed)) {
+                    is Outcome.Failed -> return@withLock prepared
+                    is Outcome.Ok ->
+                        prepared.value ?: return@withLock Outcome.Ok(
+                            OwnProviderSave.Refused(OwnProviderProblem.GatewayUnavailable),
+                        )
+                }
+            when (val written = writeSettings(owner, id, stdin)) {
+                is Outcome.Failed -> {
+                    stopGatewayFor(owner, id)
+                    written
+                }
                 is Outcome.Ok -> Outcome.Ok(OwnProviderSave.Saved)
             }
         }
@@ -161,6 +172,7 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
             // AUTH-04: nothing is cleared or forgotten; the settings the agent reads are another profile's.
             if (linkedTo(owner) != null) return@withLock Outcome.Ok(OwnProviderSave.Refused(OwnProviderProblem.Linked))
             val id = AgentId(agent)
+            stopGatewayFor(owner, id)
             // The agent's settings first: a key left there while the app forgot it could never be removed from here.
             when (val cleared = writeSettings(owner, id, OwnProviderScript.clear())) {
                 is Outcome.Failed -> return@withLock cleared
@@ -171,6 +183,29 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
                 is Outcome.Ok -> Outcome.Ok(OwnProviderSave.Saved)
             }
         }
+
+    /** Registers a freshly entered key with the redactor, or reads the saved one when the field was left empty. */
+    private suspend fun resolveKey(
+        store: OwnProviderStore,
+        owner: ProfileId,
+        id: AgentId,
+        key: String,
+    ): Outcome<String> {
+        if (key.isNotEmpty()) redactor.registerSecret(key)
+        return if (key.isNotEmpty()) {
+            Outcome.Ok(key)
+        } else {
+            when (val kept = store.key(owner, id)) {
+                is Outcome.Failed -> kept
+                is Outcome.Ok -> Outcome.Ok(kept.value.orEmpty())
+            }
+        }
+    }
+
+    /** Stops the loopback gateway when [id] is Claude, releasing its port before or after a settings write. */
+    private suspend fun stopGatewayFor(owner: ProfileId, id: AgentId) {
+        if (id == AgentId.CLAUDE) gateway.stop(owner)
+    }
 
     /**
      * Runs the settings script as the agent user; its output is never logged, the values ride on stdin only. However it
@@ -206,6 +241,27 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
             }
         }
 }
+
+/** Stdin for the settings script, or null when the local gateway is unavailable (nothing is written). */
+private suspend fun settingsInput(
+    gateway: AppClaudeGateway,
+    owner: ProfileId,
+    id: AgentId,
+    provider: OwnProvider,
+    key: String,
+): Outcome<String?> =
+    if (id != AgentId.CLAUDE) {
+        Outcome.Ok(OwnProviderScript.apply(provider, key))
+    } else {
+        when (val prepared = gateway.prepare(owner, provider.endpoint, key, provider.model)) {
+            is Outcome.Failed -> prepared
+            is Outcome.Ok ->
+                when (val result = prepared.value) {
+                    is ClaudeGatewayPreparation.Ready -> Outcome.Ok(result.stdin)
+                    is ClaudeGatewayPreparation.Unavailable -> Outcome.Ok(null)
+                }
+        }
+    }
 
 /** A profile id as [AppPhoneAgents] accepts one in `oc.phoneAgentOwner.<profile>`; anything else is no link. */
 private val LINK_ID = Regex("[A-Za-z0-9_-]{1,80}")
