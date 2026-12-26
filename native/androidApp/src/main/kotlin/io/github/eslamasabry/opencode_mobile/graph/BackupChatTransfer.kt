@@ -78,7 +78,12 @@ internal class BackupChatTransfer(
         val toShelf = mutableListOf<RestoredBackupChat>()
         var imported = 0
         for (chat in chats) {
-            val landed = if (canImport && graph != null && transfer != null) importOne(chat, graph, transfer) else false
+            val landed =
+                if (canImport && graph != null && transfer != null) {
+                    importOne(chat.content, graph, transfer)
+                } else {
+                    false
+                }
             if (landed) imported++ else toShelf += chat
         }
         var shelfCount = 0

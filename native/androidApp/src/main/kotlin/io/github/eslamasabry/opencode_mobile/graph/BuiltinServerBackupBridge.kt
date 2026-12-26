@@ -4,6 +4,7 @@ import io.github.eslamasabry.oc.core.common.Failure
 import io.github.eslamasabry.oc.core.common.attempt
 import io.github.eslamasabry.oc.core.common.ids.ProfileId
 import io.github.eslamasabry.oc.core.data.kv.PrefValue
+import io.github.eslamasabry.oc.core.data.migration.MigrationOnly
 import io.github.eslamasabry.oc.engine.connection.ConnectionGraph
 import io.github.eslamasabry.oc.engine.connection.ConnectionRegistry
 import io.github.eslamasabry.opencode_mobile.BuiltinLinux
@@ -47,6 +48,7 @@ internal class BuiltinServerBackupBridge(
         }
     }
 
+    @OptIn(MigrationOnly::class)
     private fun builtinOwner(): ProfileId? {
         val raw = (stores.prefs.migrationReader().get(KEY_BUILTIN_OWNER) as? PrefValue.Str)?.value
         return raw?.takeIf { it.isNotEmpty() }?.let(::ProfileId)

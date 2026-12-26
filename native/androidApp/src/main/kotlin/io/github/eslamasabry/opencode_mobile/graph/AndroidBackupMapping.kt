@@ -405,7 +405,7 @@ internal object ShelfJsonCodec {
             .mapNotNull { item ->
                 val obj = item as? JsonObject
                 if (obj?.string(FIELD_TYPE) == FIELD_TEXT || obj?.get(FIELD_TYPE) == null) {
-                    obj.string(FIELD_TEXT)
+                    obj?.string(FIELD_TEXT)
                 } else {
                     null
                 }

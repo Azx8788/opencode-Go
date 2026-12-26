@@ -102,15 +102,19 @@ internal class BackupSafHost(private val dispatchers: AppDispatchers) {
         var holder: SafHostState? = null
         val create =
             activity.registerForActivityResult(ActivityResultContracts.CreateDocument(MIME_ZIP)) { uri ->
-                val target = holder?.result
-                if (holder != null) holder.result = null
-                target?.complete(uri)
+                holder?.let { state ->
+                    val target = state.result
+                    state.result = null
+                    target?.complete(uri)
+                }
             }
         val open =
             activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                val target = holder?.result
-                if (holder != null) holder.result = null
-                target?.complete(uri)
+                holder?.let { state ->
+                    val target = state.result
+                    state.result = null
+                    target?.complete(uri)
+                }
             }
         val created = SafHostState(create, open)
         holder = created

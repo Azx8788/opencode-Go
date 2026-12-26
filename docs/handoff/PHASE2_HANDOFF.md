@@ -8,14 +8,17 @@
 
 ## 0. 实时进度快照（2026-12-26 更新，以 `docs/handoff/REPORT.md` Phase 2 小节为准）
 
-- **当前工作分支**：`phase2/providers-gateway-backup`，tip `70a529ba8e`（尚未合回 `native/reboot`；`origin/native/reboot` 仍是 Phase 1 全绿 tip `f2bdbfa7ce5`）。后续提交全部在此分支上，绝不 force push。
+> **历史清理提示**：Owner 于 2026-12-26 授权一次性 `git-filter-repo` 清空历史媒体，本节及 `REPORT.md` 中清理前的 commit SHA 已全部更新为清理后映射；`native/reboot` = `85fac75e55`，`phase2/providers-gateway-backup` 原 `4a4f6545d9` → `ecce6cf21a`，当前 tip `e7c11a52ee`（领先 `origin/native/reboot` 17 个提交）。此后全部正常提交与推送，绝不 force push、不再清理历史、不动 tag/Release。
+
+- **当前工作分支**：`phase2/providers-gateway-backup`，tip `e7c11a52ee`（尚未合回 `native/reboot`）。后续提交全部在此分支上，绝不 force push。
 - **Owner 覆盖（最新）**：**所有安装包统一使用正式证书 `6EF379E5…7EFFC`**（PKCS12 alias `1`），测试/预发布也不再用测试证书；见 §2 表格与 `REPORT.md` §0。
 - **已完成**：
-  - 正式签名全安装包 + CI 定向验证 `51799319331`。
-  - **Phase 2.1 全部实现与接线**（`:engine:integrations-catalog` `provideradv/` + settings 路由与 kit-only UI + 台账 2 行翻 `READ`）；CI `51807187238`、`51807200847`、`51810792945`、`51810799923` 全绿。
-  - **Phase 2.2 完整实现**：纯转换引擎 + `:android:claude-gateway` loopback 模块（含台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets` 分类与 sweep；CI `51895804722`、`51895810344`、`51895815989` 全绿），以及 app 层接线 `AppClaudeGateway` + `AppPhoneOwnProviders` + `ProviderAdvanced` 网关状态/停止入口（`6b3f3edbbf`；`72d7393eff` 清完 9 条 detekt 新告警，本地 `:feature:settings:desktopTest` 452/0/38 与 `:quality:scan` 通过，定向 CI `51912034507`/`51912040503` 待回填）。
-  - **Phase 2.3 纯策略与 ZIP IO 已完成**（`70a529ba8e`）：新模块 `:android:backup`（`MODULE_OWNERS` 已登记）涵盖 manifest/format、路径与 symlink 安全、导出窗口与 500 上限/文本 only/README 警告、逐键三态冲突与 server provider 合并、流式 ZIP 读写硬上限、写后回读与 staging `finally` 清理、只读会话架；`B-BACK-201…213` 13 项测试全绿，detekt 0 告警。
-- **未完成（下一步）**：① Phase 2.3 app 接线（SAF 导出/导入、真实 prefs/secrets/server-file 适配器、kit-only 页面与 en/zh 字符串、Phase 2.1/2.2 旧键转换接入、UI/集成测试）；② 全部定向 CI 绿后合回 `native/reboot`。
+  - 正式签名全安装包 + CI 定向验证 `51799319331`（清理前 run，代码等价链 `c41a151dc8`…）。
+  - **Phase 2.1 全部实现与接线**（`:engine:integrations-catalog` `provideradv/` + settings 路由与 kit-only UI + 台账 2 行翻 `READ`）；CI `51807187238`、`51807200847`、`51810792945`、`51810799923` 全绿（清理前 run）。
+  - **Phase 2.2 完整实现**：纯转换引擎 + `:android:claude-gateway` loopback 模块（含台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets` 分类与 sweep；CI `51895804722`、`51895810344`、`51895815989` 全绿），以及 app 层接线 `AppClaudeGateway` + `AppPhoneOwnProviders` + `ProviderAdvanced` 网关状态/停止入口（`02443eff07`；`fc0127da41` 清完 9 条 detekt 新告警）。清理前定向 CI `51912034507`/`51912040503` 实查均为 `cancelled`（head `70a529ba8e` 已失效），已在清理后的新 SHA 上重跑，见 `REPORT.md` Phase 2 小节。
+  - **Phase 2.3 纯策略与 ZIP IO 已完成**（`5411ea044e`）：新模块 `:android:backup`（`MODULE_OWNERS` 已登记）涵盖 manifest/format、路径与 symlink 安全、导出窗口与 500 会话上限、text-only、逐键冲突（`KEEP_LOCAL`/`USE_ARCHIVE`/`SKIP`）、server config 按 provider ID 合并、流式 ZIP 读写硬上限、写后回读与 staging `finally` 清理、只读会话架；`B-BACK-201…213` 13 项测试全绿，detekt 0 告警。
+  - **Phase 2.3 app 接线已完成**（`e7c11a52ee`）：`AndroidBackupPort` + `BackupExporter`/`BackupPreflightRunner`/`BackupApplyRunner`/`BackupChatTransfer`/`AndroidBackupStores`/`AndroidBackupShelfPort`/`BuiltinServerBackupBridge`，SAF 导出/导入与 `MainActivity` 生命周期接线，Metro 绑定 `BackupPort`/`BackupShelfPort`；settings 入口、批量冲突选择、只读架浏览页与 en/zh 字符串；旧 `oc.providerKeys.v1.*` / `oc.claudeGateway.v1.*` 转换接入 secret store + Native key ring / 网关 binding；端口层单测 `B-BACK-214…225` 12 项；本地 `:quality:scan` 133/0/0、`:android:backup:testDebugUnitTest` 13/0/0、detekt ratchet 0 新告警。
+- **未完成（收尾）**：① Phase 2 定向 CI（`:androidApp:compilePreviewDebugKotlin`、`:androidApp:testPreviewDebugUnitTest`、detekt、`fast` lane）全绿并回填真实 run URL/conclusion；② 全绿后快进合回 `native/reboot` 并在其上验证 CI；③ 等待 Owner 指示 Phase 3。
 - **每完成一个点即更新 `REPORT.md` Phase 2 小节与本节快照**，纯文档提交带 `[skip ci]`。
 
 ---
@@ -690,6 +693,27 @@ README.txt                # 说明文件：内容、明文密钥风险、恢复�
    - 网关 loopback server 的启动/停止 API 与端口分配方式（Phase 6 裁剪、Phase 7 smoke 要用）。
    - backup v2 的导出/导入入口接口与只读架存储位置（Phase 7 跨包验收与回滚步骤要用）。
 5. **不要越界做的事**：不要提前做 Phase 3（Shizuku/字体/主题/SAF/日志）或 Phase 4（三通道）的实现（把它们的 `DEFERRED` 行保持原样即可）；不要改 `main` 分支、不要打正式 Release、不要动旧仓库。
+
+---
+
+## 9.4 Phase 2 实际落地说明与给后续 Phase 的接口提示
+
+本节记录 Phase 2 已落地的真实入口、存储位置与迁移接入点，供 Phase 5 用量统计、Phase 6 裁剪、Phase 7 跨包验收与回滚直接使用。
+
+### 9.4.1 Provider key ring 与网关
+
+- **key ring secret store 命名**：`ProviderKeyRingStore` 的 key 条目值通过 `StoreProviderSecrets` 写入 Native `PreviewStores.secrets`，键名由 `ProviderKeyRingKeys` 生成；prefs 中只保留 ring 元数据（`oc.providerRingMeta.*` 与 `oc.providerRingActive.*`），不存明文 key。读取端口为 `ProviderKeyRingStore`（`:engine:integrations-catalog/.../provideradv/ProviderKeyRing.kt`），app 适配 `KvProviderPrefs` / `StoreProviderSecrets`（`ProviderAdvancedWiring.kt`）。
+- **旧 `oc.providerKeys.v1.<profileId>.<providerId>` 转换**：`LegacyProviderKeyRingReader.parse` + `ProviderKeyRingStore.importLegacy`，并由 `BackupApplyRunner.migrateLegacyKeys` 在 v2 恢复时调用，导入后删除原明文 prefs 键；`oc.claudeGatewayToken.*` 在 `M2Secrets.kt` 分类为 `AppMade`。
+- **网关 loopback API 与端口**：`AppClaudeGateway`（`androidApp/.../graph/AppClaudeGateway.kt`）持有单实例、单活动 loopback server；`ClaudeGatewayStore` 管理 per-profile 随机本地 token（`SecureRandom` 32 字节）与 binding；`ClaudeGatewayProtocols.resolve` 决定上游协议；端口由 `NativeClaudeGatewayServer` 在 `127.0.0.1` 动态分配，同 profile/协议/端点/密钥复用，其余切换时停止旧 server 释放端口；`OwnProviderSheets` 与 `ProviderAdvanced` 提供显式停止入口。旧 `oc.claudeGateway.v1.<profileId>.<providerId>` 由 `BackupApplyRunner.migrateLegacyGateways` 通过 `ClaudeGatewayStore.saveBinding` + `gatewayToken` 接入。
+
+### 9.4.2 备份/恢复 v2 入口与只读架
+
+- **设置入口**：`Settings > Local data > Backup and restore` → `SettingsRoute.Backup`（`BackupViewModel` / `BackupScreen`）；只读架入口 `SettingsRoute.BackupShelf`（`BackupShelfViewModel` / `BackupShelfScreen`）。
+- **端口接口**：`:engine:settings/.../backup/BackupPort.kt` 的 `BackupPort` 提供 `export(BackupExportRequest)`、`preflight()`、`apply(BackupRestoreChoices)`、`cancel()`；`BackupShelfPort.kt` 的 `BackupShelfPort` 提供 `items()` / `messages(chatId)`。真实设备实现为 `androidApp/.../graph/AndroidBackupPort.kt`（`@SingleIn(AppScope)` + `@ContributesBinding(AppScope, binding = binding<BackupPort>())`）与 `AndroidBackupShelfPort.kt`。
+- **SAF 与生命周期**：`BackupSafHost` 用 `CreateDocument("application/zip")` 导出、`OpenDocument`（zip / x-zip-compressed / octet-stream）导入，沿用 `attach(activity)` / `activate(activity)` / `detach(activity)`，由 `MainActivity` onCreate/onResume/onDestroy 调用；预检归档缓存在 `app.cacheDir/backup-pending.zip`，`apply` 或 `cancel()` 均清理。
+- **只读架存储位置**：`BackupChatShelf.persist(app.filesDir, archive, importedAt)`，实际目录为 **`app.filesDir/restored-v2/<folder>/chat/*.json`**（按 session id 幂等去重，附 `archive.json` 元数据）；`BackupChatShelf.read(app.filesDir)` 列出会话，`AndroidBackupShelfPort` 只读该文件树，不触碰 OpenCode server 数据库。能导入服务器的会话先经 `SessionImportDocument` + `SessionTransferGateway.importSession` 导入，无法导入的落只读架。
+- **服务器文件与重启边界**：`AndroidServerFileTarget(BuiltinLinux.get(app))` 直读 Ubuntu rootfs 的 `root` 目录，仅 allowlist + canonical 边界内的配置/凭据/`.key` 文件参与；仅当 `oc.builtinServerOwner` 与 `LoadedProfile.managedOnPhone` 均成立且内置 Linux 已安装时，恢复后才调用 `BuiltinRuntime.restartOwned(profile)`。
+- **失败映射**：文件选择取消/读取失败 → `BackupProblem.Device`；写入/校验失败 → `BackupProblem.Storage`；v1/损坏/空归档分别映射 `V1Rejected` / `Damaged` / `NotABackup` / `Empty`；用户取消恢复 → `BackupPortResult.Cancelled`。
 
 ---
 

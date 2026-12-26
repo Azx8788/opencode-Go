@@ -185,7 +185,7 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
         }
 
     /** Registers a freshly entered key with the redactor, or reads the saved one when the field was left empty. */
-    private fun resolveKey(
+    private suspend fun resolveKey(
         store: OwnProviderStore,
         owner: ProfileId,
         id: AgentId,

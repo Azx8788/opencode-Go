@@ -4,6 +4,7 @@ import io.github.eslamasabry.oc.android.backup.BackupKeyValueStore
 import io.github.eslamasabry.oc.android.backup.BackupServerFile
 import io.github.eslamasabry.oc.android.backup.BackupServerFileTarget
 import io.github.eslamasabry.oc.core.common.Outcome
+import io.github.eslamasabry.oc.core.data.migration.MigrationOnly
 import io.github.eslamasabry.oc.core.security.Redactor
 import java.io.File
 import java.io.IOException
@@ -110,6 +111,7 @@ internal class AndroidServerFileTarget(private val rootDir: File) : BackupServer
 }
 
 /** Bridge over the app's Flutter-format preferences store; suspend writes go to `commit(lanes.app)`. */
+@OptIn(MigrationOnly::class)
 internal class BackupPrefsStore(private val stores: PreviewStores) {
     fun readAll(): Map<String, String> {
         val reader = stores.prefs.migrationReader()
