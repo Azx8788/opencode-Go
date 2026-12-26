@@ -160,13 +160,15 @@
   - `537abfe471` `docs(handoff): record Phase 2.2 detekt cleanup and Phase 2.3 backup core [skip ci]`、`ecce6cf21a` `docs(handoff): add root HANDOFF.md and wire Phase 2.3 backup settings entry [skip ci]`、`00418cd809` `docs(handoff): record repository history cleanup and new branch tips [skip ci]`（历史媒体清理与新 tip 记录，纯文档）
   - `e7c11a52ee` `feat(backup): wire Phase 2.3 Android backup port and read-only shelf`（SAF 导出/导入、真实 prefs/secrets/server-file 适配器、旧键转换、本机服务器重启、只读架浏览页与 en/zh 字符串、端口层单测 B-BACK-214…225）
   - `4d11c129c0` `fix(backup): resolve Kotlin compile errors in Phase 2.3 wiring`（修复 8 处新接线编译错误及 Phase 2.2 遗留 `AppPhoneOwnProviders.resolveKey` 非 suspend 调用 suspend `store.key`）
+  - `fbe5ddb5ec` `fix(backup): fix androidApp unit test compilation errors`（`FakeServerTarget` 改 `MutableMap`；`OwnProviderLinkTest` 补 `AppClaudeGateway` 构造参数）
+  - `84032bf9f7` `fix(backup): handle suffix without separator in legacy key mapping`（`splitLegacySuffix` 对无 `.` 后缀返回 null，修复 B-BACK-221）
   - 完整执行手册、红线与规格见 **`docs/handoff/PHASE2_HANDOFF.md`**。
 - CI run（均为 `workflow_dispatch` 定向 custom，`attempt=1`，`conclusion=success`，未跑与改动无关的全量 35 分钟审查链路）：
   - 正式签名覆盖：`https://github.com/Azx8788/opencode-Go/actions/runs/51799319331`（head `017af86dea`；确认 `ReleaseShapeTest`、`verifyProductionLineage`、`assemblePreviewBenchmark`、`assembleSwitchRelease` 真实执行通过）
   - Phase 2.1：`https://github.com/Azx8788/opencode-Go/actions/runs/51807187238`（`:engine:integrations-catalog:desktopTest` + `:quality:scan`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51807200847`（detekt）。`51807193667` 曾因缺少 `Outcome.map` import 失败，由 `8cd1173b38` 修复；后续重验 `https://github.com/Azx8788/opencode-Go/actions/runs/51810792945`（`:androidApp:testPreviewDebugUnitTest`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51810799923`（`:engine:agents:desktopTest`）均 success（head `9691e46661`）
   - Phase 2.2 引擎 + loopback：`https://github.com/Azx8788/opencode-Go/actions/runs/51895804722`（`:android:claude-gateway:testDebugUnitTest` + `:androidApp:testPreviewDebugUnitTest` 含 `ReleaseShapeTest`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51895810344`（`:android:migration:testQaUnitTest` 含 `Phase2SecretsKindTest` + `:quality:scan`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51895815989`（`detekt :android:claude-gateway :android:migration :androidApp`，0 新告警），head 均为 `99dd22c5e4`
   - Phase 2.2 app 接线首次定向验证 `51906716389` 被 runner cancelled、`51906724298`（detekt）报 9 条新告警；整改后重跑（head `5411ea044e`）：`https://github.com/Azx8788/opencode-Go/actions/runs/51912034507`（`detekt :androidApp :feature:settings :engine:agents :feature:agents :ui:words :android:backup`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51912040503`（`:android:backup:testDebugUnitTest :feature:settings:desktopTest :engine:agents:desktopTest :androidApp:testPreviewDebugUnitTest :quality:scan`），实查 `conclusion=cancelled`（head `70a529ba8e` 已随历史清理失效），已在清理后新 SHA 上重跑，真实 run URL 与结论见下方 Phase 2.3 记录。
-  - Phase 2.3（head `e7c11a52ee` / `4d11c129c0`）：detekt 定向 `https://github.com/Azx8788/opencode-Go/actions/runs/51939893681`（`conclusion=success`，0 新告警）；首次编译/单测 `51940244015` 与 fast lane `51939896293` 的 `compile`/`android unit tests` 报 9 个 Kotlin 编译错误（8 处新增接线 + 1 处 Phase 2.2 遗留），由 `4d11c129c0` 修复后重跑。
+  - Phase 2.3 迭代记录：detekt 定向 `https://github.com/Azx8788/opencode-Go/actions/runs/51939893681`（head `e7c11a52ee`，`conclusion=success`，0 新告警）；首次编译/单测 `51940244015`（head `e7c11a52ee`）与 fast lane `51939896293` 报 9 个 Kotlin 编译错误（8 处新增接线 + 1 处 Phase 2.2 遗留），`4d11c129c0` 修复后 `51941217557` 暴露 2 处单测编译错误，`fbe5ddb5ec` 修复后 `51942209396` 的 640 项 `:androidApp:testPreviewDebugUnitTest` 中 1 项失败（`B-BACK-221`：`splitLegacySuffix("nobody")` 调用 `take(-1)` 抛 `IllegalArgumentException`），`84032bf9f7` 修复；最终 head `84032bf9f7` 定向编译/单测 `https://github.com/Azx8788/opencode-Go/actions/runs/51942878991`（`conclusion=success`，`:androidApp:compilePreviewDebugKotlin` + `:androidApp:testPreviewDebugUnitTest` 640 tests / 0 failed / 0 skipped，含 `AndroidBackupMappingTest` 12 项）、detekt 定向 `https://github.com/Azx8788/opencode-Go/actions/runs/51943944152`（`conclusion=success`，0 新告警）与 fast lane 结论见下。
 - 测试（本机实测 + 上述 CI 真 JVM 验证）：
 
   | 范围 | 命令 | 通过 | 失败 | skip |
@@ -184,8 +186,8 @@
   | Phase 2.3 纯策略/ZIP IO | `:android:backup:testDebugUnitTest`（B-BACK-201…213） | 13 | 0 | 0 |
   | Phase 2.3 detekt | `bash native/tool/qa/detekt.sh --new-against origin/native/reboot :android:backup` | 0 告警 | 0 | 0 |
   | Phase 2.3 架构门禁与策略测试 | `:quality:scan` + `:android:backup:testDebugUnitTest`（B-BACK-201…213） | 133 + 13 | 0 | 0 |
-  | Phase 2.3 端口层单测 | `:androidApp:testPreviewDebugUnitTest --tests *AndroidBackupMappingTest*`（B-BACK-214…225） | 12 | 0 | 0 |
-  | Phase 2.3 detekt ratchet | `bash native/tool/qa/detekt.sh --new-against origin/native/reboot :androidApp :feature:settings :engine:settings :android:backup :ui:routes :ui:words` | 0 新告警 | 0 | 0 |
+  | Phase 2.3 端口层单测 | `:androidApp:testPreviewDebugUnitTest`（CI `51942878991`，含 `AndroidBackupMappingTest` B-BACK-214…225 12 项） | 640 | 0 | 0 |
+  | Phase 2.3 detekt ratchet | `bash native/tool/qa/detekt.sh --new-against origin/native/reboot :androidApp :feature:settings :engine:settings :android:backup :ui:routes :ui:words` + CI `51943944152` | 0 新告警 | 0 | 0 |
 
 - 设备: 未执行（本机无 Android 设备、无 `/dev/kvm`；loopback server 以 JVM socket 单测验证，跨包验收留 Phase 7）。
 - 变更:
