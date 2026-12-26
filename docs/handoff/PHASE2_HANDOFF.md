@@ -8,13 +8,14 @@
 
 ## 0. 实时进度快照（2026-12-26 更新，以 `docs/handoff/REPORT.md` Phase 2 小节为准）
 
-- **当前工作分支**：`phase2/providers-gateway-backup`，tip `6b3f3edbbf`（尚未合回 `native/reboot`；`origin/native/reboot` 仍是 Phase 1 全绿 tip `f2bdbfa7ce5`）。后续提交全部在此分支上，绝不 force push。
+- **当前工作分支**：`phase2/providers-gateway-backup`，tip `70a529ba8e`（尚未合回 `native/reboot`；`origin/native/reboot` 仍是 Phase 1 全绿 tip `f2bdbfa7ce5`）。后续提交全部在此分支上，绝不 force push。
 - **Owner 覆盖（最新）**：**所有安装包统一使用正式证书 `6EF379E5…7EFFC`**（PKCS12 alias `1`），测试/预发布也不再用测试证书；见 §2 表格与 `REPORT.md` §0。
 - **已完成**：
   - 正式签名全安装包 + CI 定向验证 `51799319331`。
   - **Phase 2.1 全部实现与接线**（`:engine:integrations-catalog` `provideradv/` + settings 路由与 kit-only UI + 台账 2 行翻 `READ`）；CI `51807187238`、`51807200847`、`51810792945`、`51810799923` 全绿。
-  - **Phase 2.2 完整实现**：纯转换引擎 + `:android:claude-gateway` loopback 模块（含台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets` 分类与 sweep；CI `51895804722`、`51895810344`、`51895815989` 全绿），以及 app 层接线 `AppClaudeGateway` + `AppPhoneOwnProviders` + `ProviderAdvanced` 网关状态/停止入口（`6b3f3edbbf`；本地 `:quality:scan`、`ClaudeGatewayProtocolsTest` 与 `:androidApp:compilePreviewDebugKotlin` 通过，定向 CI 待补）。
-- **未完成（下一步）**：① Phase 2.3 备份/恢复 v2；② 全部定向 CI 绿后合回 `native/reboot`。
+  - **Phase 2.2 完整实现**：纯转换引擎 + `:android:claude-gateway` loopback 模块（含台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets` 分类与 sweep；CI `51895804722`、`51895810344`、`51895815989` 全绿），以及 app 层接线 `AppClaudeGateway` + `AppPhoneOwnProviders` + `ProviderAdvanced` 网关状态/停止入口（`6b3f3edbbf`；`72d7393eff` 清完 9 条 detekt 新告警，本地 `:feature:settings:desktopTest` 452/0/38 与 `:quality:scan` 通过，定向 CI `51912034507`/`51912040503` 待回填）。
+  - **Phase 2.3 纯策略与 ZIP IO 已完成**（`70a529ba8e`）：新模块 `:android:backup`（`MODULE_OWNERS` 已登记）涵盖 manifest/format、路径与 symlink 安全、导出窗口与 500 上限/文本 only/README 警告、逐键三态冲突与 server provider 合并、流式 ZIP 读写硬上限、写后回读与 staging `finally` 清理、只读会话架；`B-BACK-201…213` 13 项测试全绿，detekt 0 告警。
+- **未完成（下一步）**：① Phase 2.3 app 接线（SAF 导出/导入、真实 prefs/secrets/server-file 适配器、kit-only 页面与 en/zh 字符串、Phase 2.1/2.2 旧键转换接入、UI/集成测试）；② 全部定向 CI 绿后合回 `native/reboot`。
 - **每完成一个点即更新 `REPORT.md` Phase 2 小节与本节快照**，纯文档提交带 `[skip ci]`。
 
 ---
