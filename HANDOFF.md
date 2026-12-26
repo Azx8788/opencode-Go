@@ -1,5 +1,12 @@
 # Phase 2.3 交接文档 — 备份/恢复 v2 接线（进行中）
 
+> **2026-12-26 仓库历史清理（Owner 授权的一次性操作）**：为缩小仓库体积，用 `git-filter-repo` 从全部历史中移除了测试/CI 不依赖的媒体文件（7,247 个 png/jpg/gif/mp4/webm/ico，约 1.18 GB 当前树），保留 `native/**/goldens`、`native/**/screenshots`、`native/android/camera/src/test/resources/qr`、`native/android/widgets/src/main/res/drawable*`、`docs/native/qa/s31-app` 及全部源码/测试/文本证据；强推了 4 个分支与 `gradle-dist-9.9.0` tag，因此**本文档及 `REPORT.md` / `PHASE2_HANDOFF.md` 中此前引用的所有 commit SHA 均属清理前历史，已失效**。清理前后分支 tip 映射：
+> - `native/reboot`：`b7a51dbefc` → `85fac75e55`
+> - `phase2/providers-gateway-backup`：`4a4f6545d9` → `ecce6cf21a`
+> - `baseline/c9ef9ec1` 与 `baseline/c9ef9ec1-qa`：`c9ef9ec15e` → `8d317960b8`
+> - `gradle-dist-9.9.0` tag：`c9ef9ec15e` → `8d317960b8`（Release 附件 `gradle-9.9.0-bin.zip` 未动，sha256 核对一致）
+> - 效果：普通 `git clone` 从 3.5 GB / 2.0 GB 下载降到 **503 MB / 约 240 MB 包（20 秒）**；契约测试 89 + 29 + 112 与 B-604 图片台账校验通过；源码树与清理前相比只有媒体文件删除（7,247 D，0 M，0 A）。
+
 > 更新时间：2026-12-26
 > 工作分支：`phase2/providers-gateway-backup`（从 `origin/native/reboot` 切出，未合回）
 > 详细规格与验收清单见 `docs/handoff/PHASE2_HANDOFF.md` §8 / `docs/handoff/REPORT.md` Phase 2 小节。

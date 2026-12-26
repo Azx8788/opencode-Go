@@ -2,6 +2,7 @@
 
 > 格式遵循任务书 `AGENT_BRIEF.md` §11（原件保存在 `docs/handoff/AGENT_BRIEF.md`）。每个 Phase 用固定字段汇报；所有测试数、commit、CI 链接、日志路径均来自实际运行结果。尚未跑完或未执行的项明确写“进行中”或“未执行”，不用推测措辞。
 > 交接给 Phase 2 执行者的主入口文档是 **`docs/handoff/PHASE2_HANDOFF.md`**；起点与 Phase 0 细节见 `docs/handoff/BASELINE.md`。
+> **2026-12-26 历史清理提示**：Owner 授权后以 `git-filter-repo` 移除历史中测试不依赖的媒体文件并强推 4 个分支与 `gradle-dist-9.9.0` tag，本文及 `PHASE2_HANDOFF.md` 中此前记录的所有 commit SHA 均属清理前历史（清理后 tip 映射与校验见仓库根目录 `HANDOFF.md` 顶部）；所有源码、测试、契约与 Release 附件保持有效，普通 clone 体积由约 3.5 GB 降至 503 MB。
 
 ## 0. 执行事实与 Owner 覆盖规则（优先级高于任务书正文冲突条款）
 
