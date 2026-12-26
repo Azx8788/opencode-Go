@@ -1,4 +1,4 @@
-# Phase 2.3 交接文档 — 备份/恢复 v2 接线（代码完成，CI 收尾中）
+# Phase 2.3 交接文档 — 备份/恢复 v2 接线（已完成，CI 全绿）
 
 > **2026-12-26 仓库历史清理（Owner 授权的一次性操作）**：为缩小仓库体积，用 `git-filter-repo` 从全部历史中移除了测试/CI 不依赖的媒体文件（7,247 个 png/jpg/gif/mp4/webm/ico，约 1.18 GB 当前树），保留 `native/**/goldens`、`native/**/screenshots`、`native/android/camera/src/test/resources/qr`、`native/android/widgets/src/main/res/drawable*`、`docs/native/qa/s31-app` 及全部源码/测试/文本证据；强推了 4 个分支与 `gradle-dist-9.9.0` tag，因此**本文档及 `REPORT.md` / `PHASE2_HANDOFF.md` 中此前引用的所有 commit SHA 均属清理前历史，已失效**。清理前后分支 tip 映射：
 > - `native/reboot`：`b7a51dbefc` → `85fac75e55`
@@ -8,7 +8,7 @@
 > - 效果：普通 `git clone` 从 3.5 GB / 2.0 GB 下载降到 **503 MB / 约 240 MB 包（20 秒）**；契约测试 89 + 29 + 112 与 B-604 图片台账校验通过；源码树与清理前相比只有媒体文件删除（7,247 D，0 M，0 A）。
 
 > 更新时间：2026-12-26
-> 工作分支：`phase2/providers-gateway-backup`，tip `e7c11a52ee`（从 `origin/native/reboot` = `85fac75e55` 切出，领先 17 个提交，尚未合回）
+> 工作分支：`phase2/providers-gateway-backup`，tip `f291eeb285`（从 `origin/native/reboot` = `85fac75e55` 切出，领先 21 个提交，Phase 2 定向 CI 全绿后快进合回 `native/reboot`）
 > 详细规格与验收清单见 `docs/handoff/PHASE2_HANDOFF.md` §8 / `docs/handoff/REPORT.md` Phase 2 小节。
 
 ## 1. 当前完成状态
@@ -24,11 +24,17 @@
 | 存储适配与图接线 | `AndroidBackupStores.kt`（`BackupPrefsStore` 走 `migrationReader()` / `commit(lanes.app)`，`BackupSecretsStore` 写读均登记 `Redactor`，`AndroidServerFileTarget` 直读 rootfs `/root` 并做 allowlist + canonical 边界校验，无 `runBlocking`/`Dispatchers.*`/`runCatching`）；`AndroidAppGraph.androidBackupPort` 与 `MainActivity` onCreate/onResume/onDestroy 接线；`androidApp/build.gradle.kts` 依赖 `:android:backup` | `native/androidApp/.../graph/AndroidBackupStores.kt`、`AndroidAppGraph.kt`、`MainActivity.kt`、`build.gradle.kts` |
 | 端口层单测 | `AndroidBackupMappingTest.kt`（B-BACK-214…225 共 12 项：错误映射、导出字段、冲突决策、预检脱敏、报告/回执映射、prefs typed 编解码、旧键转换、只读消息提取、窗口与 500 上限、缺 manifest/空归档、server 文件路径边界） | `native/androidApp/src/test/kotlin/.../graph/AndroidBackupMappingTest.kt` |
 
-### 收尾清单（代码已完成，等待 CI 结论与合回）
+### Phase 2 定向 CI 结论（head `f291eeb285`，全绿）
 
-1. 定向 CI 全绿：`:androidApp:compilePreviewDebugKotlin`、`:androidApp:testPreviewDebugUnitTest`（含 B-BACK-214…225）、detekt ratchet（`:androidApp :feature:settings :engine:settings :android:backup :ui:routes :ui:words`）、`fast` lane；真实 run URL 与结论回填 `docs/handoff/REPORT.md` Phase 2 小节。
-2. 回填 `docs/handoff/PHASE2_HANDOFF.md` §0 与 §9.4「Phase 2 实际落地说明」（backup v2 入口接口、只读架存储位置、key ring / 网关接入点）。
-3. 全绿后按 §9.1 快进合并 `phase2/providers-gateway-backup` 到 `native/reboot`（不 force push，不打 tag/Release），在 `native/reboot` 上验证 CI，随后等待 Owner 指示 Phase 3。
+- `:androidApp:compilePreviewDebugKotlin` + `:androidApp:testPreviewDebugUnitTest`：`https://github.com/Azx8788/opencode-Go/actions/runs/51942878991`（`success`，640 tests / 0 failed / 0 skipped，含 `B-BACK-214…225` 12 项）。
+- detekt ratchet：`:androidApp :feature:settings :engine:settings :android:backup :ui:routes :ui:words` 0 新告警，`https://github.com/Azx8788/opencode-Go/actions/runs/51943944152`（`success`）。
+- fast lane：`https://github.com/Azx8788/opencode-Go/actions/runs/51946572902`（`success`，`plan`/`detekt`/`android unit tests` 2275 项/`compile`/`apk`/`desktop tests 0`（`:quality:test` 169 + `:quality:secTest` 63）/`summary` 全绿）。
+
+### 收尾清单
+
+1. 定向 CI 全绿并回填 `docs/handoff/REPORT.md` Phase 2 小节：已完成（见上）。
+2. 回填 `docs/handoff/PHASE2_HANDOFF.md` §0 与 §9.4「Phase 2 实际落地说明」（backup v2 入口接口、只读架存储位置、key ring / 网关接入点）：已完成。
+3. 按 §9.1 快进合并 `phase2/providers-gateway-backup` 到 `native/reboot`（不 force push，不打 tag/Release），在 `native/reboot` 上验证 CI，随后等待 Owner 指示 Phase 3。
 
 ## 2. 关键接口速查
 

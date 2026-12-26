@@ -8,17 +8,18 @@
 
 ## 0. 实时进度快照（2026-12-26 更新，以 `docs/handoff/REPORT.md` Phase 2 小节为准）
 
-> **历史清理提示**：Owner 于 2026-12-26 授权一次性 `git-filter-repo` 清空历史媒体，本节及 `REPORT.md` 中清理前的 commit SHA 已全部更新为清理后映射；`native/reboot` = `85fac75e55`，`phase2/providers-gateway-backup` 原 `4a4f6545d9` → `ecce6cf21a`，当前 tip `e7c11a52ee`（领先 `origin/native/reboot` 17 个提交）。此后全部正常提交与推送，绝不 force push、不再清理历史、不动 tag/Release。
+> **历史清理提示**：Owner 于 2026-12-26 授权一次性 `git-filter-repo` 清空历史媒体，本节及 `REPORT.md` 中清理前的 commit SHA 已全部更新为清理后映射；`native/reboot` = `85fac75e55`，`phase2/providers-gateway-backup` 原 `4a4f6545d9` → `ecce6cf21a`，当前 tip `f291eeb285`（领先 `origin/native/reboot` 21 个提交）。此后全部正常提交与推送，绝不 force push、不再清理历史、不动 tag/Release。
 
-- **当前工作分支**：`phase2/providers-gateway-backup`，tip `e7c11a52ee`（尚未合回 `native/reboot`）。后续提交全部在此分支上，绝不 force push。
+- **当前工作分支**：`phase2/providers-gateway-backup`，tip `f291eeb285`（Phase 2 定向 CI 全绿，按 §9.1 快进合回 `native/reboot`）。后续提交全部在此分支上，绝不 force push。
 - **Owner 覆盖（最新）**：**所有安装包统一使用正式证书 `6EF379E5…7EFFC`**（PKCS12 alias `1`），测试/预发布也不再用测试证书；见 §2 表格与 `REPORT.md` §0。
 - **已完成**：
   - 正式签名全安装包 + CI 定向验证 `51799319331`（清理前 run，代码等价链 `c41a151dc8`…）。
   - **Phase 2.1 全部实现与接线**（`:engine:integrations-catalog` `provideradv/` + settings 路由与 kit-only UI + 台账 2 行翻 `READ`）；CI `51807187238`、`51807200847`、`51810792945`、`51810799923` 全绿（清理前 run）。
   - **Phase 2.2 完整实现**：纯转换引擎 + `:android:claude-gateway` loopback 模块（含台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets` 分类与 sweep；CI `51895804722`、`51895810344`、`51895815989` 全绿），以及 app 层接线 `AppClaudeGateway` + `AppPhoneOwnProviders` + `ProviderAdvanced` 网关状态/停止入口（`02443eff07`；`fc0127da41` 清完 9 条 detekt 新告警）。清理前定向 CI `51912034507`/`51912040503` 实查均为 `cancelled`（head `70a529ba8e` 已失效），已在清理后的新 SHA 上重跑，见 `REPORT.md` Phase 2 小节。
   - **Phase 2.3 纯策略与 ZIP IO 已完成**（`5411ea044e`）：新模块 `:android:backup`（`MODULE_OWNERS` 已登记）涵盖 manifest/format、路径与 symlink 安全、导出窗口与 500 会话上限、text-only、逐键冲突（`KEEP_LOCAL`/`USE_ARCHIVE`/`SKIP`）、server config 按 provider ID 合并、流式 ZIP 读写硬上限、写后回读与 staging `finally` 清理、只读会话架；`B-BACK-201…213` 13 项测试全绿，detekt 0 告警。
-  - **Phase 2.3 app 接线已完成**（`e7c11a52ee`）：`AndroidBackupPort` + `BackupExporter`/`BackupPreflightRunner`/`BackupApplyRunner`/`BackupChatTransfer`/`AndroidBackupStores`/`AndroidBackupShelfPort`/`BuiltinServerBackupBridge`，SAF 导出/导入与 `MainActivity` 生命周期接线，Metro 绑定 `BackupPort`/`BackupShelfPort`；settings 入口、批量冲突选择、只读架浏览页与 en/zh 字符串；旧 `oc.providerKeys.v1.*` / `oc.claudeGateway.v1.*` 转换接入 secret store + Native key ring / 网关 binding；端口层单测 `B-BACK-214…225` 12 项；本地 `:quality:scan` 133/0/0、`:android:backup:testDebugUnitTest` 13/0/0、detekt ratchet 0 新告警。
-- **未完成（收尾）**：① Phase 2 定向 CI（`:androidApp:compilePreviewDebugKotlin`、`:androidApp:testPreviewDebugUnitTest`、detekt、`fast` lane）全绿并回填真实 run URL/conclusion；② 全绿后快进合回 `native/reboot` 并在其上验证 CI；③ 等待 Owner 指示 Phase 3。
+  - **Phase 2.3 app 接线已完成**（`e7c11a52ee`，编译/单测修复 `4d11c129c0`/`fbe5ddb5ec`/`84032bf9f7`，安全债精确登记 `f291eeb285`）：`AndroidBackupPort` + `BackupExporter`/`BackupPreflightRunner`/`BackupApplyRunner`/`BackupChatTransfer`/`AndroidBackupStores`/`AndroidBackupShelfPort`/`BuiltinServerBackupBridge`，SAF 导出/导入与 `MainActivity` 生命周期接线，Metro 绑定 `BackupPort`/`BackupShelfPort`；settings 入口、批量冲突选择、只读架浏览页与 en/zh 字符串；旧 `oc.providerKeys.v1.*` / `oc.claudeGateway.v1.*` 转换接入 secret store + Native key ring / 网关 binding；端口层单测 `B-BACK-214…225` 12 项；本地 `:quality:scan` 133/0/0、`:android:backup:testDebugUnitTest` 13/0/0、detekt ratchet 0 新告警。
+- **Phase 2 定向 CI**：`:androidApp:compilePreviewDebugKotlin` + `:androidApp:testPreviewDebugUnitTest` `51942878991`（640/0/0，含 B-BACK-214…225）、detekt `51943944152`（0 新告警）、fast lane `51946572902`（plan/detekt/android unit 2275/compile/apk/desktop tests 0（quality 169 + secTest 63）/summary 全绿）均 `success`，真实 URL 见 `REPORT.md` Phase 2 小节。
+- **未完成（收尾）**：① 快进合回 `native/reboot` 并在其上验证 CI；② 等待 Owner 指示 Phase 3。
 - **每完成一个点即更新 `REPORT.md` Phase 2 小节与本节快照**，纯文档提交带 `[skip ci]`。
 
 ---

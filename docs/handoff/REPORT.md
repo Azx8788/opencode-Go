@@ -148,7 +148,7 @@
 
 ---
 
-## Phase 2 — Providers 高级能力、Claude Code OpenAI→Anthropic 转换器、备份/恢复 v2 — 进行中
+## Phase 2 — Providers 高级能力、Claude Code OpenAI→Anthropic 转换器、备份/恢复 v2 — 已完成（已合回 `native/reboot`）
 
 - 分支/commit: 工作分支 `phase2/providers-gateway-backup`（从 `origin/native/reboot` 切出，尚未合回；全程无 force push、未碰 `main`/旧 Flutter 仓库/tag/Release）。按时间顺序的提交：
   - `c41a151dc8` `feat(signing): use release key for all install packages`、`017af86dea` `fix(ci): avoid secrets context in custom step condition`、`5646eb3923` `style(release): keep signing configuration within detekt limits`（Owner 覆盖：所有安装包用正式证书 `6EF379E5…7EFFC`）
@@ -162,13 +162,14 @@
   - `4d11c129c0` `fix(backup): resolve Kotlin compile errors in Phase 2.3 wiring`（修复 8 处新接线编译错误及 Phase 2.2 遗留 `AppPhoneOwnProviders.resolveKey` 非 suspend 调用 suspend `store.key`）
   - `fbe5ddb5ec` `fix(backup): fix androidApp unit test compilation errors`（`FakeServerTarget` 改 `MutableMap`；`OwnProviderLinkTest` 补 `AppClaudeGateway` 构造参数）
   - `84032bf9f7` `fix(backup): handle suffix without separator in legacy key mapping`（`splitLegacySuffix` 对无 `.` 后缀返回 null，修复 B-BACK-221）
+  - `f291eeb285` `chore(security): track Phase 2 known K-SEC detections`（将 Phase 2.1 provider 模板 19 个 KnownHosts 域名与 Phase 2.2 网关 3 处 secret 命中选择性登记到 `tracked-security.txt`，精确计数 22 条，`quality/config/sec/tracked-security.txt` 记录的既有机制）
   - 完整执行手册、红线与规格见 **`docs/handoff/PHASE2_HANDOFF.md`**。
 - CI run（均为 `workflow_dispatch` 定向 custom，`attempt=1`，`conclusion=success`，未跑与改动无关的全量 35 分钟审查链路）：
   - 正式签名覆盖：`https://github.com/Azx8788/opencode-Go/actions/runs/51799319331`（head `017af86dea`；确认 `ReleaseShapeTest`、`verifyProductionLineage`、`assemblePreviewBenchmark`、`assembleSwitchRelease` 真实执行通过）
   - Phase 2.1：`https://github.com/Azx8788/opencode-Go/actions/runs/51807187238`（`:engine:integrations-catalog:desktopTest` + `:quality:scan`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51807200847`（detekt）。`51807193667` 曾因缺少 `Outcome.map` import 失败，由 `8cd1173b38` 修复；后续重验 `https://github.com/Azx8788/opencode-Go/actions/runs/51810792945`（`:androidApp:testPreviewDebugUnitTest`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51810799923`（`:engine:agents:desktopTest`）均 success（head `9691e46661`）
   - Phase 2.2 引擎 + loopback：`https://github.com/Azx8788/opencode-Go/actions/runs/51895804722`（`:android:claude-gateway:testDebugUnitTest` + `:androidApp:testPreviewDebugUnitTest` 含 `ReleaseShapeTest`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51895810344`（`:android:migration:testQaUnitTest` 含 `Phase2SecretsKindTest` + `:quality:scan`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51895815989`（`detekt :android:claude-gateway :android:migration :androidApp`，0 新告警），head 均为 `99dd22c5e4`
   - Phase 2.2 app 接线首次定向验证 `51906716389` 被 runner cancelled、`51906724298`（detekt）报 9 条新告警；整改后重跑（head `5411ea044e`）：`https://github.com/Azx8788/opencode-Go/actions/runs/51912034507`（`detekt :androidApp :feature:settings :engine:agents :feature:agents :ui:words :android:backup`）、`https://github.com/Azx8788/opencode-Go/actions/runs/51912040503`（`:android:backup:testDebugUnitTest :feature:settings:desktopTest :engine:agents:desktopTest :androidApp:testPreviewDebugUnitTest :quality:scan`），实查 `conclusion=cancelled`（head `70a529ba8e` 已随历史清理失效），已在清理后新 SHA 上重跑，真实 run URL 与结论见下方 Phase 2.3 记录。
-  - Phase 2.3 迭代记录：detekt 定向 `https://github.com/Azx8788/opencode-Go/actions/runs/51939893681`（head `e7c11a52ee`，`conclusion=success`，0 新告警）；首次编译/单测 `51940244015`（head `e7c11a52ee`）与 fast lane `51939896293` 报 9 个 Kotlin 编译错误（8 处新增接线 + 1 处 Phase 2.2 遗留），`4d11c129c0` 修复后 `51941217557` 暴露 2 处单测编译错误，`fbe5ddb5ec` 修复后 `51942209396` 的 640 项 `:androidApp:testPreviewDebugUnitTest` 中 1 项失败（`B-BACK-221`：`splitLegacySuffix("nobody")` 调用 `take(-1)` 抛 `IllegalArgumentException`），`84032bf9f7` 修复；最终 head `84032bf9f7` 定向编译/单测 `https://github.com/Azx8788/opencode-Go/actions/runs/51942878991`（`conclusion=success`，`:androidApp:compilePreviewDebugKotlin` + `:androidApp:testPreviewDebugUnitTest` 640 tests / 0 failed / 0 skipped，含 `AndroidBackupMappingTest` 12 项）、detekt 定向 `https://github.com/Azx8788/opencode-Go/actions/runs/51943944152`（`conclusion=success`，0 新告警）与 fast lane 结论见下。
+  - Phase 2.3 迭代记录：detekt 定向 `https://github.com/Azx8788/opencode-Go/actions/runs/51939893681`（head `e7c11a52ee`，`conclusion=success`，0 新告警）；首次编译/单测 `51940244015`（head `e7c11a52ee`）与 fast lane `51939896293` 报 9 个 Kotlin 编译错误（8 处新增接线 + 1 处 Phase 2.2 遗留），`4d11c129c0` 修复后 `51941217557` 暴露 2 处单测编译错误，`fbe5ddb5ec` 修复后 `51942209396` 的 640 项 `:androidApp:testPreviewDebugUnitTest` 中 1 项失败（`B-BACK-221`：`splitLegacySuffix("nobody")` 调用 `take(-1)` 抛 `IllegalArgumentException`），`84032bf9f7` 修复；最终 head `84032bf9f7` 定向编译/单测 `https://github.com/Azx8788/opencode-Go/actions/runs/51942878991`（`conclusion=success`，`:androidApp:compilePreviewDebugKotlin` + `:androidApp:testPreviewDebugUnitTest` 640 tests / 0 failed / 0 skipped，含 `AndroidBackupMappingTest` 12 项）、detekt 定向 `https://github.com/Azx8788/opencode-Go/actions/runs/51943944152`（`conclusion=success`，0 新告警）；fast lane `51942881740` 在 `:quality:secTest` 暴露 Phase 2.1/2.2 既有的 K-SEC-10（19 条 provider 模板 URL）与 K-SEC-4（3 条网关 String 凭据），`f291eeb285` 精确登记后最终 fast lane `https://github.com/Azx8788/opencode-Go/actions/runs/51946572902`（head `f291eeb285`，`conclusion=success`，`plan`/`detekt`/`android unit tests`/`compile`/`apk`/`desktop tests 0`/`summary` 全绿；`:quality:test` 169/0/0、`:quality:secTest` 63/0/0、Android unit tests 总计 2275 项 0 失败）。
 - 测试（本机实测 + 上述 CI 真 JVM 验证）：
 
   | 范围 | 命令 | 通过 | 失败 | skip |
@@ -188,6 +189,7 @@
   | Phase 2.3 架构门禁与策略测试 | `:quality:scan` + `:android:backup:testDebugUnitTest`（B-BACK-201…213） | 133 + 13 | 0 | 0 |
   | Phase 2.3 端口层单测 | `:androidApp:testPreviewDebugUnitTest`（CI `51942878991`，含 `AndroidBackupMappingTest` B-BACK-214…225 12 项） | 640 | 0 | 0 |
   | Phase 2.3 detekt ratchet | `bash native/tool/qa/detekt.sh --new-against origin/native/reboot :androidApp :feature:settings :engine:settings :android:backup :ui:routes :ui:words` + CI `51943944152` | 0 新告警 | 0 | 0 |
+  | Phase 2 安全与架构门禁 | `:quality:test` + `:quality:secTest`（CI fast lane `51946572902`，Xvfb） | 169 + 63 | 0 | 0 |
 
 - 设备: 未执行（本机无 Android 设备、无 `/dev/kvm`；loopback server 以 JVM socket 单测验证，跨包验收留 Phase 7）。
 - 变更:
@@ -204,7 +206,7 @@
   - `LocalStoreLedgerCoverageTest` 与 `FlutterKeyRegistryTest` 已验证。
 - 风险/未决:
   1. **跨包真机验收未执行**：备份/恢复 v2 的纯策略、ZIP IO、app 接线、SAF、真实 prefs/secrets/server-file 适配器与只读架浏览页均已完成，明文凭据警告、zip 安全上限、路径穿越/符号链接拒绝、冲突分 secrets/settings、写后回读、staging `finally` 清理已实现并单测覆盖；旧版 `.mini` 真实导出 zip 的跨包导入留 Phase 7 真机验收。
-  2. **尚未合回 `native/reboot`**：等 Phase 2.3 定向 CI（编译、单测、detekt、fast lane）全绿后再快进合并；不 force push、不打正式 tag/Release。
+  2. **分支合并**：Phase 2 定向 CI 全绿后按 §9.1 快进合回 `native/reboot`，不 force push、不打正式 tag/Release。
   3. 本机无真机/KVM，Claude Code 与跨包设备验收留 Phase 7；本机 8GB 内存下 `:androidApp:compilePreviewDebugKotlin` 在 `:ui:words:compileAndroidMain` 触发 Kotlin 编译器 GC 抖动，改由 GitHub 16GB runner 定向 CI 验证。
   4. 历史清理前的 CI run 引用的 commit SHA 已失效，`51912034507`/`51912040503` 实查为 `cancelled`，不把它们计为绿色证据；Phase 2 结论以清理后新 SHA 的 run 为准。
 - 证据: 上述 GitHub Actions run 链接、各模块 `build/test-results/` JUnit XML、`docs/native/migration/store-ledger.json` 对应行与仓库内新增测试源码。
