@@ -205,9 +205,13 @@ internal object LegacyBackupMapping {
             return if (provider.isNotEmpty()) known to provider else null
         }
         val dot = suffix.indexOf('.')
-        val profile = suffix.take(dot)
-        val provider = if (dot >= 0) suffix.substring(dot + 1) else ""
-        return if (dot > 0 && profile.isNotEmpty() && provider.isNotEmpty()) profile to provider else null
+        return if (dot > 0) {
+            val profile = suffix.substring(0, dot)
+            val provider = suffix.substring(dot + 1)
+            if (provider.isNotEmpty()) profile to provider else null
+        } else {
+            null
+        }
     }
 
     /** Legacy `oc.providerKeys.v1` triples `(profileId, providerId, rawJson)` sorted by preference key. */
