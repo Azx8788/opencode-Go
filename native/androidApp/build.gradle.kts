@@ -386,6 +386,7 @@ dependencies {
             ":feature:factsbook",
             ":engine:team", // s23-team: AI Team
             ":feature:team",
+            ":android:claude-gateway", // Phase 2.2: loopback Claude Code OpenAI <-> Anthropic bridge
         )
         .forEach { implementation(project(it)) }
     implementation(platform(libs.firebase.bom))

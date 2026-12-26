@@ -193,6 +193,7 @@ class AndroidProviderAdvancedPort(
     private val redactor: Redactor,
     private val clock: Clock,
     private val http: HttpClientFactory,
+    private val claudeGateway: AppClaudeGateway,
 ) : ProviderAdvancedPort {
     private val transport = HttpClientProviderTransport(http)
 
@@ -214,6 +215,7 @@ class AndroidProviderAdvancedPort(
             effectiveContext = effective,
             headers = ProviderHeaderStore(prefs).load(profileId, providerId),
             hiddenTemplates = ProviderVisibilityStore(prefs).hidden(profileId),
+            claudeGatewayPort = claudeGateway.activeEndpoint(ProfileId(profileId))?.port,
         )
     }
 
@@ -293,6 +295,11 @@ class AndroidProviderAdvancedPort(
         val visibility = ProviderVisibilityStore(prefs(profileId))
         return visibility.setHidden(profileId, visibility.hidden(profileId) - templateId)
     }
+
+    override fun claudeGatewayPort(profileId: String): Int? =
+        claudeGateway.activeEndpoint(ProfileId(profileId))?.port
+
+    override suspend fun stopClaudeGateway(profileId: String): Unit = claudeGateway.stop(ProfileId(profileId))
 
     private fun prefs(profileId: String): KvProviderPrefs =
         KvProviderPrefs(stores.prefs, stores.lanes.forProfile(ProfileId(profileId)))

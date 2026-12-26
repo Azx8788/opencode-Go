@@ -75,6 +75,8 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
     private val redactor: Redactor,
     private val providerAuth: ProviderAuthRefresh,
     private val appScope: AppCoroutineScope,
+    // Phase 2.2: OpenAI-wire providers reach Claude Code through the loopback translation gateway.
+    private val gateway: AppClaudeGateway,
 ) : PhoneOwnProviders {
     private val lane = Mutex()
     private val linux by lazy { BuiltinLinux.get(app) }
@@ -149,8 +151,27 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
                 is Outcome.Ok -> Unit
             }
             val provider = store.read(owner)[id] ?: return@withLock Outcome.Failed(Failure.Unexpected())
-            when (val written = writeSettings(owner, id, OwnProviderScript.apply(provider, typed))) {
-                is Outcome.Failed -> written
+            val stdin =
+                if (id == AgentId.CLAUDE) {
+                    when (val prepared = gateway.prepare(owner, provider.endpoint, typed, provider.model)) {
+                        is Outcome.Failed -> return@withLock prepared
+                        is Outcome.Ok ->
+                            when (val result = prepared.value) {
+                                is ClaudeGatewayPreparation.Unavailable ->
+                                    return@withLock Outcome.Ok(
+                                        OwnProviderSave.Refused(OwnProviderProblem.GatewayUnavailable),
+                                    )
+                                is ClaudeGatewayPreparation.Ready -> result.stdin
+                            }
+                    }
+                } else {
+                    OwnProviderScript.apply(provider, typed)
+                }
+            when (val written = writeSettings(owner, id, stdin)) {
+                is Outcome.Failed -> {
+                    if (id == AgentId.CLAUDE) gateway.stop(owner)
+                    written
+                }
                 is Outcome.Ok -> Outcome.Ok(OwnProviderSave.Saved)
             }
         }
@@ -161,6 +182,7 @@ class AppPhoneOwnProviders @Suppress("LongParameterList") constructor(
             // AUTH-04: nothing is cleared or forgotten; the settings the agent reads are another profile's.
             if (linkedTo(owner) != null) return@withLock Outcome.Ok(OwnProviderSave.Refused(OwnProviderProblem.Linked))
             val id = AgentId(agent)
+            if (id == AgentId.CLAUDE) gateway.stop(owner)
             // The agent's settings first: a key left there while the app forgot it could never be removed from here.
             when (val cleared = writeSettings(owner, id, OwnProviderScript.clear())) {
                 is Outcome.Failed -> return@withLock cleared

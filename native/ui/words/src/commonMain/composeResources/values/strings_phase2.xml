@@ -42,4 +42,5 @@
     <string name="claudeGwInvalidAddress">This provider address cannot be used by the local Claude gateway. Check the provider address.</string>
     <string name="claudeGwUnsupportedProtocol">This provider protocol is not supported by the local Claude gateway. Use Chat Completions, Responses or Anthropic Messages.</string>
     <string name="claudeGwStartFailed">The local Claude gateway could not start. Stop other apps using the gateway port and try again.</string>
+    <string name="claudeGwStop">Stop local Claude gateway</string>
 </resources>

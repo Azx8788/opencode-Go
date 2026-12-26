@@ -67,6 +67,7 @@ import io.github.eslamasabry.oc.ui.words.res.agentsOwnProviderRemove
 import io.github.eslamasabry.oc.ui.words.res.agentsOwnProviderSave
 import io.github.eslamasabry.oc.ui.words.res.agentsOwnProviderTitle
 import io.github.eslamasabry.oc.ui.words.res.agentsOwnProviderUnsupported
+import io.github.eslamasabry.oc.ui.words.res.claudeGwNotRunning
 import io.github.eslamasabry.oc.ui.words.res.kitCopyDetails
 import io.github.eslamasabry.oc.ui.words.res.kitDetails
 import io.github.eslamasabry.oc.ui.words.res.kitSheetClose
@@ -186,6 +187,8 @@ internal fun OwnProviderSheet(state: AgentsUi, own: OwnProviderUi, actions: OwnP
             val problem = own.problem
             if (problem == OwnProviderProblem.Unsupported)
                 KitErrorNotice(stringResource(Res.string.agentsOwnProviderUnsupported, name))
+            if (problem == OwnProviderProblem.GatewayUnavailable)
+                KitErrorNotice(stringResource(Res.string.claudeGwNotRunning))
             KitField(
                 endpoint,
                 stringResource(Res.string.agentsOwnProviderEndpoint),

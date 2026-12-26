@@ -48,6 +48,8 @@ public data class ProviderAdvancedSnapshot(
     public val headers: List<ProviderHeader> = emptyList(),
     /** Hidden built-in template ids. */
     public val hiddenTemplates: Set<String> = emptySet(),
+    /** Actual loopback port when the local Claude gateway is running for this profile. */
+    public val claudeGatewayPort: Int? = null,
 )
 
 /** Port the app binds to the real stores, transport and secret store. */
@@ -113,6 +115,12 @@ public interface ProviderAdvancedPort {
 
     /** Restores one hidden built-in template. */
     public suspend fun restoreTemplate(profileId: String, templateId: String): Outcome<Unit>
+
+    /** Actual loopback port when the local Claude gateway is running for [profileId], or null. */
+    public fun claudeGatewayPort(profileId: String): Int?
+
+    /** Stops the local Claude gateway for [profileId] and releases its port. */
+    public suspend fun stopClaudeGateway(profileId: String)
 }
 
 /** Screen state of the provider advanced page; contains no secret values or raw input text. */
@@ -155,6 +163,8 @@ public data class ProviderAdvancedUi(
     public val headers: List<ProviderHeader> = emptyList(),
     /** Hidden template ids. */
     public val hiddenTemplates: Set<String> = emptySet(),
+    /** Loopback port of the running local Claude gateway, or null when it is not running. */
+    public val claudeGatewayPort: Int? = null,
     /** Plain result message (never raw exception text). */
     public val message: String? = null,
 ) {
@@ -346,6 +356,15 @@ public class ProviderAdvancedViewModel(
         }
     }
 
+    /** Stops the local Claude gateway and releases its loopback port. */
+    public fun stopClaudeGateway() {
+        val current = state.value
+        viewModelScope.launch {
+            port.stopClaudeGateway(current.profileId)
+            reload()
+        }
+    }
+
     /** Leaves the page. */
     public fun back(): Unit = nav.back()
 
@@ -364,6 +383,7 @@ public class ProviderAdvancedViewModel(
                 effectiveContext = snapshot.effectiveContext,
                 headers = snapshot.headers,
                 hiddenTemplates = snapshot.hiddenTemplates,
+                claudeGatewayPort = snapshot.claudeGatewayPort,
             )
         }
     }

@@ -39,6 +39,9 @@ import io.github.eslamasabry.oc.ui.kit.row.KitSectionLabel
 import io.github.eslamasabry.oc.ui.kit.row.KitSwitchRow
 import io.github.eslamasabry.oc.ui.kit.state.KitNotice
 import io.github.eslamasabry.oc.ui.words.res.Res
+import io.github.eslamasabry.oc.ui.words.res.claudeGwNotRunning
+import io.github.eslamasabry.oc.ui.words.res.claudeGwRunning
+import io.github.eslamasabry.oc.ui.words.res.claudeGwStop
 import io.github.eslamasabry.oc.ui.words.res.kitTopBarBack
 import io.github.eslamasabry.oc.ui.words.res.provAdvActive
 import io.github.eslamasabry.oc.ui.words.res.provAdvAddHeader
@@ -112,6 +115,7 @@ public fun ProviderAdvancedScreen(
             CompatibilitySection(ui, vm)
             ContextSection(ui, vm)
             HeadersSection(ui, vm)
+            ClaudeGatewaySection(ui, vm)
             TemplatesSection(ui, vm)
         }
     }
@@ -313,6 +317,21 @@ private fun HeadersSection(ui: ProviderAdvancedUi, vm: ProviderAdvancedViewModel
             vm.saveHeaders(ui.headers + header)
         },
     )
+}
+
+@Composable
+private fun ClaudeGatewaySection(ui: ProviderAdvancedUi, vm: ProviderAdvancedViewModel) {
+    val port = ui.claudeGatewayPort
+    if (port != null) {
+        KitNotice(stringResource(Res.string.claudeGwRunning, port.toString()))
+        KitButton(
+            label = stringResource(Res.string.claudeGwStop),
+            role = KitButtonRole.Tertiary,
+            onClick = vm::stopClaudeGateway,
+        )
+    } else {
+        KitNotice(stringResource(Res.string.claudeGwNotRunning))
+    }
 }
 
 @Composable

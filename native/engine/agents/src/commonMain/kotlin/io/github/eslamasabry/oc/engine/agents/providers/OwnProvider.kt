@@ -39,7 +39,7 @@ public data class OwnProvider(val endpoint: String, val model: String?)
  * (AUTH-04): the profile shares its phone agents with another profile, whose settings the agent reads, so nothing set
  * here would reach it; save and remove are both refused before any write.
  */
-public enum class OwnProviderProblem { Unsupported, Endpoint, Key, Model, Linked }
+public enum class OwnProviderProblem { Unsupported, Endpoint, Key, Model, Linked, GatewayUnavailable }
 
 /**
  * The storage names. Preferences hold endpoint and model per agent (`oc.agentOwnProviders.<owner>`); the keys are one
