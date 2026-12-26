@@ -118,3 +118,4 @@
 :feature:team	F	ai-team	parity-p12
 :protocol:overseer	S	backend-owner	overseer-pair
 :android:claude-gateway	S	claude-gateway-owner	phase-2
+:android:backup	S	backup-owner	phase-2
