@@ -163,6 +163,8 @@
   - `fbe5ddb5ec` `fix(backup): fix androidApp unit test compilation errors`（`FakeServerTarget` 改 `MutableMap`；`OwnProviderLinkTest` 补 `AppClaudeGateway` 构造参数）
   - `84032bf9f7` `fix(backup): handle suffix without separator in legacy key mapping`（`splitLegacySuffix` 对无 `.` 后缀返回 null，修复 B-BACK-221）
   - `f291eeb285` `chore(security): track Phase 2 known K-SEC detections`（将 Phase 2.1 provider 模板 19 个 KnownHosts 域名与 Phase 2.2 网关 3 处 secret 命中选择性登记到 `tracked-security.txt`，精确计数 22 条，`quality/config/sec/tracked-security.txt` 记录的既有机制）
+  - `715273acfb` `Merge remote-tracking branch 'origin/native/reboot' into native/reboot`（Owner 已通过 PR #12 将 `phase2/providers-gateway-backup` 合至 `7d926cb812`，随后把本分支剩余 4 个修复提交并入 `native/reboot`，无 force push）
+  - `89db814c45` `fix(l10n): add Arabic phase2 strings and fix zh glossary terms`（补齐 `values-ar/strings_phase2.xml` 100 条阿拉伯语译文与 zh 术语表用词，`:tools:strings:test` 全绿）
   - 完整执行手册、红线与规格见 **`docs/handoff/PHASE2_HANDOFF.md`**。
 - CI run（均为 `workflow_dispatch` 定向 custom，`attempt=1`，`conclusion=success`，未跑与改动无关的全量 35 分钟审查链路）：
   - 正式签名覆盖：`https://github.com/Azx8788/opencode-Go/actions/runs/51799319331`（head `017af86dea`；确认 `ReleaseShapeTest`、`verifyProductionLineage`、`assemblePreviewBenchmark`、`assembleSwitchRelease` 真实执行通过）
@@ -192,6 +194,7 @@
   | Phase 2 安全与架构门禁 | `:quality:test` + `:quality:secTest`（CI fast lane `51946572902`，Xvfb） | 169 + 63 | 0 | 0 |
 
 - 设备: 未执行（本机无 Android 设备、无 `/dev/kvm`；loopback server 以 JVM socket 单测验证，跨包验收留 Phase 7）。
+- 合回 `native/reboot` 后 CI（head `89db814c45`）：`:tools:strings:test :quality:scan` `https://github.com/Azx8788/opencode-Go/actions/runs/51950862384`（`conclusion=success`）；fast lane（`base=native/reboot`）`https://github.com/Azx8788/opencode-Go/actions/runs/51953049112`（`conclusion=success`，`plan`/`detekt`/`android unit tests` 2275/`compile`/`apk`/9 个 desktop 分片（5077 项，0 新增失败，6 项为已知噪声）/`summary` 全绿）；推送自动 full lane `https://github.com/Azx8788/opencode-Go/actions/runs/51950808981` 仅因历史清理导致的 golden 参考图缺失而 `summary=failure`（见风险 1）。
 - 变更:
   - **签名（Owner 覆盖）**：`native/androidApp/build.gradle.kts` release/benchmark 统一正式签名 lineage，`verifyProductionLineage` 拒绝 test/preview/upstream 证书，`package*Release` 与已配正式 key 的 `package*Benchmark` 挂载 lineage 校验；`.github/workflows/native-ci.yml` `apk` job 用正式证书并校验 `6EF379E5…`、`custom` job 写临时 `key.properties` 并在任务结束后清理；`.github/workflows/native-release.yml` official/test 模式都使用正式证书；`ReleaseShapeTest.kt` 增加契约断言。
   - **Phase 2.1**：`:engine:integrations-catalog` 新增 `provideradv/` 9 个文件（命名 key ring + 旧 `oc.providerKeys.v1` JSON 导入、余额查询与 JSON path/跨 origin 保护、TLS leaf SHA-256 pin fail-closed、`prompt_cache_key` 兼容开关与 `unsupported_feature` 提示、`context_length` 覆盖、TokenRouter 模板与隐藏模板迁移、受限 header 过滤与 `toString()` masking）；UI/路由接线 `SettingsRoute.ProviderAdvanced`、`ProviderAdvancedViewModel`/`Port`/`Screen`、`SettingsEntries`/`SettingsStructure`/`SettingsPages`/`SettingsWords`/`HubPage`/`SettingsWiring`、`ProviderAdvancedWiring.kt`、`SecurityFeatureBindings.kt`、`ProviderAdvancedSweep`、`strings_phase2.xml` en/zh。
@@ -205,8 +208,9 @@
   - `pref:oc.claudeGateway.v1.` → `native/engine/agents/.../claude/gateway/ClaudeGatewayStore.kt`（上游 key 只进 SecretStore）
   - `LocalStoreLedgerCoverageTest` 与 `FlutterKeyRegistryTest` 已验证。
 - 风险/未决:
-  1. **跨包真机验收未执行**：备份/恢复 v2 的纯策略、ZIP IO、app 接线、SAF、真实 prefs/secrets/server-file 适配器与只读架浏览页均已完成，明文凭据警告、zip 安全上限、路径穿越/符号链接拒绝、冲突分 secrets/settings、写后回读、staging `finally` 清理已实现并单测覆盖；旧版 `.mini` 真实导出 zip 的跨包导入留 Phase 7 真机验收。
-  2. **分支合并**：Phase 2 定向 CI 全绿后按 §9.1 快进合回 `native/reboot`，不 force push、不打正式 tag/Release。
+  1. **full lane 图片基准受历史清理影响**：`native/reboot` 推送自动触发的 full lane `51947939346`（head `715273acfb`）与 `51950808981`（head `89db814c45`）中 `plan`/`detekt`/`android unit tests`/`compile`/`apk`/8 个 desktop 分片全部 `success`，但 `summary` 为 `failure`：Owner 的一次性 `git-filter-repo` 历史清理同时清掉了 `fetch_all_goldens.sh` 从历史 ref 提取 Flutter 参考图片的来源，`51950808981` 的 1045 个失败均为 `reference picture ... is missing`（另 7 项为已知噪声/quarantine，无 `tools/strings` 失败）。按红线未恢复历史、未动 tag/Release，图片基准问题需 Owner 决策。
+  2. **跨包真机验收未执行**：备份/恢复 v2 的纯策略、ZIP IO、app 接线、SAF、真实 prefs/secrets/server-file 适配器与只读架浏览页均已完成，明文凭据警告、zip 安全上限、路径穿越/符号链接拒绝、冲突分 secrets/settings、写后回读、staging `finally` 清理已实现并单测覆盖；旧版 `.mini` 真实导出 zip 的跨包导入留 Phase 7 真机验收。
+  2. **分支合并**：Phase 2 已合回 `native/reboot`（`89db814c45`，`phase2/providers-gateway-backup` 与 `native/reboot` 指向同一提交），未 force push、未打 tag/Release。
   3. 本机无真机/KVM，Claude Code 与跨包设备验收留 Phase 7；本机 8GB 内存下 `:androidApp:compilePreviewDebugKotlin` 在 `:ui:words:compileAndroidMain` 触发 Kotlin 编译器 GC 抖动，改由 GitHub 16GB runner 定向 CI 验证。
   4. 历史清理前的 CI run 引用的 commit SHA 已失效，`51912034507`/`51912040503` 实查为 `cancelled`，不把它们计为绿色证据；Phase 2 结论以清理后新 SHA 的 run 为准。
 - 证据: 上述 GitHub Actions run 链接、各模块 `build/test-results/` JUnit XML、`docs/native/migration/store-ledger.json` 对应行与仓库内新增测试源码。

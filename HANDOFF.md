@@ -8,7 +8,7 @@
 > - 效果：普通 `git clone` 从 3.5 GB / 2.0 GB 下载降到 **503 MB / 约 240 MB 包（20 秒）**；契约测试 89 + 29 + 112 与 B-604 图片台账校验通过；源码树与清理前相比只有媒体文件删除（7,247 D，0 M，0 A）。
 
 > 更新时间：2026-12-26
-> 工作分支：`phase2/providers-gateway-backup`，tip `f291eeb285`（从 `origin/native/reboot` = `85fac75e55` 切出，领先 21 个提交，Phase 2 定向 CI 全绿后快进合回 `native/reboot`）
+> 工作分支：`phase2/providers-gateway-backup` 与 `native/reboot` 同 tip `89db814c45`（Owner PR #12 合并 + 后续 5 个修复/文档提交；未 force push、未打 tag/Release）
 > 详细规格与验收清单见 `docs/handoff/PHASE2_HANDOFF.md` §8 / `docs/handoff/REPORT.md` Phase 2 小节。
 
 ## 1. 当前完成状态
@@ -29,12 +29,13 @@
 - `:androidApp:compilePreviewDebugKotlin` + `:androidApp:testPreviewDebugUnitTest`：`https://github.com/Azx8788/opencode-Go/actions/runs/51942878991`（`success`，640 tests / 0 failed / 0 skipped，含 `B-BACK-214…225` 12 项）。
 - detekt ratchet：`:androidApp :feature:settings :engine:settings :android:backup :ui:routes :ui:words` 0 新告警，`https://github.com/Azx8788/opencode-Go/actions/runs/51943944152`（`success`）。
 - fast lane：`https://github.com/Azx8788/opencode-Go/actions/runs/51946572902`（`success`，`plan`/`detekt`/`android unit tests` 2275 项/`compile`/`apk`/`desktop tests 0`（`:quality:test` 169 + `:quality:secTest` 63）/`summary` 全绿）。
+- 合回 `native/reboot`（`89db814c45`）后：`:tools:strings:test :quality:scan` `https://github.com/Azx8788/opencode-Go/actions/runs/51950862384`（`success`）、fast lane `https://github.com/Azx8788/opencode-Go/actions/runs/51953049112`（`success`）；自动 full lane `51950808981` 仅因历史清理导致的 golden 参考图缺失而 `summary=failure`（非 Phase 2 代码问题，需 Owner 决策）。
 
 ### 收尾清单
 
 1. 定向 CI 全绿并回填 `docs/handoff/REPORT.md` Phase 2 小节：已完成（见上）。
 2. 回填 `docs/handoff/PHASE2_HANDOFF.md` §0 与 §9.4「Phase 2 实际落地说明」（backup v2 入口接口、只读架存储位置、key ring / 网关接入点）：已完成。
-3. 按 §9.1 快进合并 `phase2/providers-gateway-backup` 到 `native/reboot`（不 force push，不打 tag/Release），在 `native/reboot` 上验证 CI，随后等待 Owner 指示 Phase 3。
+3. 已合回 `native/reboot`（`89db814c45`）并在其上验证定向 CI 全绿；等待 Owner 指示 Phase 3，以及历史清理后 full lane golden 参考图的恢复方案。
 
 ## 2. 关键接口速查
 
