@@ -8,13 +8,13 @@
 
 ## 0. 实时进度快照（2026-12-26 更新，以 `docs/handoff/REPORT.md` Phase 2 小节为准）
 
-- **当前工作分支**：`phase2/providers-gateway-backup`，tip `fabc57429d`（尚未合回 `native/reboot`；`origin/native/reboot` 仍是 Phase 1 全绿 tip `f2bdbfa7ce5`）。后续提交全部在此分支上，绝不 force push。
+- **当前工作分支**：`phase2/providers-gateway-backup`，tip `6b3f3edbbf`（尚未合回 `native/reboot`；`origin/native/reboot` 仍是 Phase 1 全绿 tip `f2bdbfa7ce5`）。后续提交全部在此分支上，绝不 force push。
 - **Owner 覆盖（最新）**：**所有安装包统一使用正式证书 `6EF379E5…7EFFC`**（PKCS12 alias `1`），测试/预发布也不再用测试证书；见 §2 表格与 `REPORT.md` §0。
 - **已完成**：
   - 正式签名全安装包 + CI 定向验证 `51799319331`。
   - **Phase 2.1 全部实现与接线**（`:engine:integrations-catalog` `provideradv/` + settings 路由与 kit-only UI + 台账 2 行翻 `READ`）；CI `51807187238`、`51807200847`、`51810792945`、`51810799923` 全绿。
-  - **Phase 2.2 纯转换引擎 + `:android:claude-gateway` loopback 模块**（含台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets` 分类与 sweep）；CI `51895804722`、`51895810344`、`51895815989` 全绿。
-- **未完成（下一步）**：① Phase 2.2 app 层接线（server 生命周期绑定 profile、写真实端口与本地 gateway token 进 `OwnProviderScript` 的 `ANTHROPIC_BASE_URL`/`ANTHROPIC_AUTH_TOKEN`、设置入口）；② Phase 2.3 备份/恢复 v2；③ 全部定向 CI 绿后合回 `native/reboot`。
+  - **Phase 2.2 完整实现**：纯转换引擎 + `:android:claude-gateway` loopback 模块（含台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets` 分类与 sweep；CI `51895804722`、`51895810344`、`51895815989` 全绿），以及 app 层接线 `AppClaudeGateway` + `AppPhoneOwnProviders` + `ProviderAdvanced` 网关状态/停止入口（`6b3f3edbbf`；本地 `:quality:scan`、`ClaudeGatewayProtocolsTest` 与 `:androidApp:compilePreviewDebugKotlin` 通过，定向 CI 待补）。
+- **未完成（下一步）**：① Phase 2.3 备份/恢复 v2；② 全部定向 CI 绿后合回 `native/reboot`。
 - **每完成一个点即更新 `REPORT.md` Phase 2 小节与本节快照**，纯文档提交带 `[skip ci]`。
 
 ---
@@ -528,7 +528,7 @@ Android/JVM 层 server 测试（放在 `:android:<gw>:src/test`，Robolectric `@
 
 ### 7.4 2.2 验收清单（DoD）
 
-> **状态（2026-12-26）**：纯转换引擎、SSE 状态机、loopback server/上游客户端、台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets`/sweep 与定向 CI 已完成；**app 层启动/停止、`OwnProviderScript` 注入与设置入口尚未接线**，因此端到端 Claude Code 真机/模拟上游闭环尚未完成。
+> **状态（2026-12-26）**：纯转换引擎、SSE 状态机、loopback server/上游客户端、台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets`/sweep、app 层启动/停止与 `OwnProviderScript` 注入、设置页状态/停止入口与本地门禁均已完成；真机 Claude Code 闭环仍属 Phase 7 设备验收，本阶段以 loopback server 的 JVM 模拟上游端到端测试证明。
 
 - [ ] 对应台账行 `oc.claudeGateway.v1.` 有真实 reader/mapper 并翻 `READ`（`nativeReader` 文件存在），`LocalStoreLedgerCoverageTest` 通过。
 - [ ] Claude Code 使用 OpenAI Chat Completions provider 完成“文本 + 一轮带工具调用 + tool_result 回传”对话；使用 OpenAI Responses provider 同样完成一轮（测试中用模拟上游 HTTP server 端到端跑通完整闭环）。

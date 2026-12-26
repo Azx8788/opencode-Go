@@ -153,6 +153,7 @@
   - `a89e4a23a8` `feat(signing): use release key for all install packages`、`c2261b1f04` `fix(ci): avoid secrets context in custom step condition`、`16a4d028e0` `style(release): keep signing configuration within detekt limits`（Owner 覆盖：所有安装包用正式证书 `6EF379E5…7EFFC`）
   - `d4b1156f68` `feat(providers): implement Phase 2.1 advanced provider capabilities`、`68e3415de9` `feat(providers): route provider advanced settings from the app host`、`8f31221873` `fix(providers): import Outcome.map in provider advanced wiring`（Phase 2.1）
   - `228d7cd6c7` `feat(claude-gateway): implement Phase 2.2 conversion engine and SSE state machine`、`fabc57429d` `feat(claude-gateway): add loopback HTTP server and upstream client module`（Phase 2.2 引擎与 loopback 模块）
+  - `d4918ed47d` `docs(handoff): record Phase 2.1-2.2 progress and release signing policy [skip ci]`、`6b3f3edbbf` `feat(claude-gateway): wire loopback lifecycle into Claude own-provider settings`（Phase 2.2 app 层接线与设置入口；CI 验证见下方追加记录）
   - 完整执行手册、红线与规格见 **`docs/handoff/PHASE2_HANDOFF.md`**。
 - CI run（均为 `workflow_dispatch` 定向 custom，`attempt=1`，`conclusion=success`，未跑与改动无关的全量 35 分钟审查链路）：
   - 正式签名覆盖：`https://github.com/Azx8788/opencode-Go/actions/runs/51799319331`（head `c2261b1f04`；确认 `ReleaseShapeTest`、`verifyProductionLineage`、`assemblePreviewBenchmark`、`assembleSwitchRelease` 真实执行通过）
@@ -168,22 +169,24 @@
   | Phase 2.2 转换引擎 | `:engine:agents:desktopTest`（`ClaudeGatewayConverterTest` / `ClaudeGatewaySseTest` / `ClaudeGatewayRoutingTest`） | 21 | 0 | 0 |
   | Phase 2.2 loopback | `:android:claude-gateway:testDebugUnitTest`（`ClaudeGatewayServerTest`） | 通过（CI `51895804722`） | 0 | 0 |
   | Phase 2.2 secret 分类 | `:android:migration:testQaUnitTest --tests *Phase2SecretsKindTest`（B-MIGR-103） | 通过（CI `51895810344`） | 0 | 0 |
+  | Phase 2.2 协议判定 | `:engine:agents:desktopTest --tests *ClaudeGatewayProtocolsTest*`（B-CLGW-150…153） | 4 | 0 | 0 |
+  | Phase 2.2 app 接线门禁 | `:androidApp:compilePreviewDebugKotlin` + `:quality:scan` | 通过 | 0 | 0 |
 
 - 设备: 未执行（本机无 Android 设备、无 `/dev/kvm`；loopback server 以 JVM socket 单测验证，跨包验收留 Phase 7）。
 - 变更:
   - **签名（Owner 覆盖）**：`native/androidApp/build.gradle.kts` release/benchmark 统一正式签名 lineage，`verifyProductionLineage` 拒绝 test/preview/upstream 证书，`package*Release` 与已配正式 key 的 `package*Benchmark` 挂载 lineage 校验；`.github/workflows/native-ci.yml` `apk` job 用正式证书并校验 `6EF379E5…`、`custom` job 写临时 `key.properties` 并在任务结束后清理；`.github/workflows/native-release.yml` official/test 模式都使用正式证书；`ReleaseShapeTest.kt` 增加契约断言。
   - **Phase 2.1**：`:engine:integrations-catalog` 新增 `provideradv/` 9 个文件（命名 key ring + 旧 `oc.providerKeys.v1` JSON 导入、余额查询与 JSON path/跨 origin 保护、TLS leaf SHA-256 pin fail-closed、`prompt_cache_key` 兼容开关与 `unsupported_feature` 提示、`context_length` 覆盖、TokenRouter 模板与隐藏模板迁移、受限 header 过滤与 `toString()` masking）；UI/路由接线 `SettingsRoute.ProviderAdvanced`、`ProviderAdvancedViewModel`/`Port`/`Screen`、`SettingsEntries`/`SettingsStructure`/`SettingsPages`/`SettingsWords`/`HubPage`/`SettingsWiring`、`ProviderAdvancedWiring.kt`、`SecurityFeatureBindings.kt`、`ProviderAdvancedSweep`、`strings_phase2.xml` en/zh。
   - **Phase 2.2 已完成部分**：`:engine:agents` 新增 `claude/gateway/` 8 个纯逻辑文件（Anthropic Messages ↔ OpenAI Chat Completions/Responses 请求与响应转换、错误映射脱敏、任意 chunk 切分 SSE 增量状态机、旧 `oc.claudeGateway.v1` 配置解析与 binding/token 存储）；新建 `:android:claude-gateway` 模块（`MODULE_OWNERS` 已登记）实现仅 `127.0.0.1` 的 loopback HTTP server、per-profile 随机本地 token 与 constant-time Bearer/`x-api-key` 校验、Host header loopback 检查、上游 key 仅来自 SecretStore、不跟随 3xx、经 `HttpClientFactory` + `TransportSpec` 的流式增量 UTF-8 上游客户端；`M2Secrets.kt` 分类 `oc.claudeGatewayToken.`→`AppMade`、`oc.providerRingKey.`→`Deferred`，`ClaudeGatewaySweep.kt` 注册进 `SecurityFeatureBindings`，`Phase2SecretsKindTest`（B-MIGR-103）与 `strings_phase2.xml` en/zh 错误文案。
+  - **Phase 2.2 app 层接线（已完成）**：新增 `androidApp/.../graph/AppClaudeGateway.kt`（单实例、单活动 loopback server；`ClaudeGatewayStore` 管理 per-profile 随机本地 token，`SecureRandom` 32 字节；`ClaudeGatewayProtocols` 纯函数按显式 binding → legacy native → 内置模板 → `/anthropic` 地址启发式决定协议，拒绝 Gemini 等不支持协议；同 profile/协议/端点/密钥复用端口，其余切换时停止旧 server 释放端口）；`AppPhoneOwnProviders.save/remove` 接入 `ClaudeGatewayPreparation`：Claude + OpenAI Chat/Responses 写 `ANTHROPIC_BASE_URL=http://127.0.0.1:<实际端口>` 与 `ANTHROPIC_AUTH_TOKEN=<gateway token>`（真上游 key 只由 loopback server 注入），原生 Anthropic 直连并停掉网关，网关不可用时返回 `OwnProviderProblem.GatewayUnavailable` 而不写 settings，写 settings 失败时停止网关；`OwnProviderSheets` 显示 `claudeGwNotRunning` 可操作提示；`ProviderAdvancedPort`/`Snapshot`/`Ui`/`ViewModel`/`Screen` 与 `AndroidProviderAdvancedPort` 增加网关状态展示与显式停止按钮，en/zh `strings_phase2.xml` 加 `claudeGwStop`。
 - 数据迁移: 台账 3 行已翻 `READ` 且 `nativeReader` 均指向真实文件：
   - `pref:oc.providerKeys.v1.` → `native/engine/integrations-catalog/.../provideradv/LegacyProviderKeyRingReader.kt`（key 值只进 SecretStore，prefs 仅元数据）
   - `pref:oc.hiddenProviderTemplates.v1` → `native/engine/integrations-catalog/.../provideradv/ProviderVisibility.kt`
   - `pref:oc.claudeGateway.v1.` → `native/engine/agents/.../claude/gateway/ClaudeGatewayStore.kt`（上游 key 只进 SecretStore）
   - `LocalStoreLedgerCoverageTest` 与 `FlutterKeyRegistryTest` 已验证。
 - 风险/未决:
-  1. **Phase 2.2 尚缺 app 层接线**：loopback server 与 `OwnProviderScript` 的实际启动/停止以及 `ANTHROPIC_BASE_URL`/`ANTHROPIC_AUTH_TOKEN` 注入、设置入口尚未接入 app host；模块已编译测试通过但未在真实 agent 启动链路生效。
-  2. **Phase 2.3 备份/恢复 v2 尚未实现**：跨包数据桥（4.1.2/4.1.3 `.mini` → 5.0 `.go`）核心验收压在此；明文凭据警告、zip 安全上限、路径穿越/符号链接拒绝、冲突分 secrets/settings、写后回读、staging `finally` 清理均为硬性验收点。
-  3. **尚未合回 `native/reboot`**：等 Phase 2.2 接线与 Phase 2.3 定向 CI 全绿后再快进合并；不 force push、不打正式 tag/Release。
-  4. 本机无真机/KVM，跨包设备验收留 Phase 7。
+  1. **Phase 2.3 备份/恢复 v2 尚未实现**：跨包数据桥（4.1.2/4.1.3 `.mini` → 5.0 `.go`）核心验收压在此；明文凭据警告、zip 安全上限、路径穿越/符号链接拒绝、冲突分 secrets/settings、写后回读、staging `finally` 清理均为硬性验收点。
+  2. **尚未合回 `native/reboot`**：等 Phase 2.2 接线定向 CI 与 Phase 2.3 定向 CI 全绿后再快进合并；不 force push、不打正式 tag/Release。
+  3. 本机无真机/KVM，Claude Code 与跨包设备验收留 Phase 7；app 接线已通过本地编译/`quality:scan`/协议判定单测与 loopback server 的 JVM 端到端测试，GitHub 16GB runner 定向 CI 结果待补。
 - 证据: 上述 GitHub Actions run 链接、各模块 `build/test-results/` JUnit XML、`docs/native/migration/store-ledger.json` 对应行与仓库内新增测试源码。
 
 ---
