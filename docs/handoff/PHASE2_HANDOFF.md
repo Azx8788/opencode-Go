@@ -6,6 +6,19 @@
 
 ---
 
+## 0. 实时进度快照（2026-12-26 更新，以 `docs/handoff/REPORT.md` Phase 2 小节为准）
+
+- **当前工作分支**：`phase2/providers-gateway-backup`，tip `fabc57429d`（尚未合回 `native/reboot`；`origin/native/reboot` 仍是 Phase 1 全绿 tip `f2bdbfa7ce5`）。后续提交全部在此分支上，绝不 force push。
+- **Owner 覆盖（最新）**：**所有安装包统一使用正式证书 `6EF379E5…7EFFC`**（PKCS12 alias `1`），测试/预发布也不再用测试证书；见 §2 表格与 `REPORT.md` §0。
+- **已完成**：
+  - 正式签名全安装包 + CI 定向验证 `51799319331`。
+  - **Phase 2.1 全部实现与接线**（`:engine:integrations-catalog` `provideradv/` + settings 路由与 kit-only UI + 台账 2 行翻 `READ`）；CI `51807187238`、`51807200847`、`51810792945`、`51810799923` 全绿。
+  - **Phase 2.2 纯转换引擎 + `:android:claude-gateway` loopback 模块**（含台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets` 分类与 sweep）；CI `51895804722`、`51895810344`、`51895815989` 全绿。
+- **未完成（下一步）**：① Phase 2.2 app 层接线（server 生命周期绑定 profile、写真实端口与本地 gateway token 进 `OwnProviderScript` 的 `ANTHROPIC_BASE_URL`/`ANTHROPIC_AUTH_TOKEN`、设置入口）；② Phase 2.3 备份/恢复 v2；③ 全部定向 CI 绿后合回 `native/reboot`。
+- **每完成一个点即更新 `REPORT.md` Phase 2 小节与本节快照**，纯文档提交带 `[skip ci]`。
+
+---
+
 ## 1. 当前仓库状态与分支起点
 
 ### 1.1 仓库与分支事实（2026-12-25 实时核对）
@@ -84,7 +97,7 @@ echo "sdk.dir=$ANDROID_HOME" > native/local.properties
 | Flavor | 只剩 `preview` 和 `switch`（`dev` 已删除）；buildType 有 `debug`、`release`、`benchmark`、`qa` |
 | Release ABI | **`arm64-v8a` only**（release 的 `jniLibs.excludes` 已排除 `armeabi-v7a`/`x86`/`x86_64`；debug/benchmark 可在模拟器用 x86_64） |
 | 版本 | `versionName=5.0.0`、`versionCode=2000000`；非公开构建自动带 `-test.<code>`（`5.0.0-test.2000000`），公开构建需 `-Poc.publicRelease=true` 且用正式证书签名 |
-| 签名 | 测试/预发布：测试证书 `FDEB941FD30E315FAAFCDFD1C2CAC376D34A65592EC099B6EEDD65358168A134`（PKCS12，alias `opencodego-test`，已配在仓库 `SIGNING_*` 与 `TEST_*` secrets）。正式：`6EF379E5…7EFFC`（`RELEASE_KEYSTORE_*`，Owner 保管） |
+| 签名 | **所有安装包统一使用正式证书 `6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`**（`6EF379E5…7EFFC`，PKCS12 alias `1`，`RELEASE_KEYSTORE_*`）；`verifyProductionLineage` 拒绝 test/preview/upstream 证书。早期“测试/预发布用 `FDEB941F…A134`”已被 Owner 覆盖，不再生效 |
 | Firebase / 遥测 | 默认无 Firebase；无 `google-services.json` 时插件不应用、遥测 no-op。不要把 `FIREBASE_GOOGLE_SERVICES_B64` 加回强制检查 |
 | `minSdk` / `targetSdk` / `compileSdk` | `26` / `36` / `37.1`（`Sdk.kt` 钉死，不要改） |
 
@@ -409,6 +422,8 @@ gh run view <RUN_ID> --repo Azx8788/opencode-Go --log-failed
 
 ### 6.4 2.1 验收清单（DoD）
 
+> **状态（2026-12-26）**：7 项能力、旧格式导入、UI/路由、台账 2 行翻 `READ`、`:quality:scan` 与定向 CI 已完成；下列清单保留作复核基线，未逐项打勾的条目以 `REPORT.md` Phase 2 小节的实际测试结果为准。
+
 - [ ] 7 项功能全部有实现 + 单测（命名含 `B-PROV-1xx`），先红后绿或至少证明拒绝路径真的会被测到（planted failure 测试）。
 - [ ] 旧单 key 与旧 `oc.providerKeys.v1.` JSON 能正确解析导入 Native secret store + ring 元数据；切 key 后 active 模型 ID 不变。
 - [ ] 余额查询成功/超时/非 200/坏 JSON/跨 origin 保护有测试；余额失败 UI 显示未知而非报错堆栈。
@@ -512,6 +527,8 @@ Android/JVM 层 server 测试（放在 `:android:<gw>:src/test`，Robolectric `@
 - 生命周期：start → 随机端口写入配置 → stop → 端口释放可重新 bind；重复 start/stop 不抛异常、不泄漏线程。
 
 ### 7.4 2.2 验收清单（DoD）
+
+> **状态（2026-12-26）**：纯转换引擎、SSE 状态机、loopback server/上游客户端、台账 `oc.claudeGateway.v1.` 翻 `READ`、`M2Secrets`/sweep 与定向 CI 已完成；**app 层启动/停止、`OwnProviderScript` 注入与设置入口尚未接线**，因此端到端 Claude Code 真机/模拟上游闭环尚未完成。
 
 - [ ] 对应台账行 `oc.claudeGateway.v1.` 有真实 reader/mapper 并翻 `READ`（`nativeReader` 文件存在），`LocalStoreLedgerCoverageTest` 通过。
 - [ ] Claude Code 使用 OpenAI Chat Completions provider 完成“文本 + 一轮带工具调用 + tool_result 回传”对话；使用 OpenAI Responses provider 同样完成一轮（测试中用模拟上游 HTTP server 端到端跑通完整闭环）。
