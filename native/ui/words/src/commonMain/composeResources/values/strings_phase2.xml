@@ -36,4 +36,10 @@
     <string name="provAdvAddHeader">Add header</string>
     <string name="provAdvTemplatesTitle">Provider templates</string>
     <string name="provAdvHideTemplate">%1$s hidden templates (turn a switch on to restore)</string>
+    <string name="claudeGwRunning">Local Claude gateway is running on port %1$s.</string>
+    <string name="claudeGwNotRunning">Local Claude gateway is not running. Start it in Providers, or choose an Anthropic provider.</string>
+    <string name="claudeGwMissingKey">Add this provider's API key before using Claude Code with it.</string>
+    <string name="claudeGwInvalidAddress">This provider address cannot be used by the local Claude gateway. Check the provider address.</string>
+    <string name="claudeGwUnsupportedProtocol">This provider protocol is not supported by the local Claude gateway. Use Chat Completions, Responses or Anthropic Messages.</string>
+    <string name="claudeGwStartFailed">The local Claude gateway could not start. Stop other apps using the gateway port and try again.</string>
 </resources>

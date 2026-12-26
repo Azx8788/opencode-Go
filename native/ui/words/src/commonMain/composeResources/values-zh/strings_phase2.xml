@@ -36,4 +36,10 @@
     <string name="provAdvAddHeader">添加请求头</string>
     <string name="provAdvTemplatesTitle">内置供应商模板</string>
     <string name="provAdvHideTemplate">已隐藏 %1$s 个模板（打开开关可恢复）</string>
+    <string name="claudeGwRunning">本机 Claude 转换网关正在运行（端口 %1$s）。</string>
+    <string name="claudeGwNotRunning">本机 Claude 转换网关未运行。请在“供应商”中启动它，或改用 Anthropic 供应商。</string>
+    <string name="claudeGwMissingKey">使用 Claude Code 前，请先添加该供应商的 API 密钥。</string>
+    <string name="claudeGwInvalidAddress">该供应商地址无法用于本机 Claude 转换网关，请检查供应商地址。</string>
+    <string name="claudeGwUnsupportedProtocol">本机 Claude 转换网关不支持该供应商协议，请使用 Chat Completions、Responses 或 Anthropic Messages。</string>
+    <string name="claudeGwStartFailed">本机 Claude 转换网关启动失败。请关闭占用网关端口的其它应用后重试。</string>
 </resources>
