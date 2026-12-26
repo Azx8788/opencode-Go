@@ -46,4 +46,7 @@ public sealed interface SettingsRoute : AppRoute {
 
     /** Phase 2.3: whole-device backup v2 export and import. */
     @Serializable public data object Backup : SettingsRoute
+
+    /** Phase 2.3: read-only shelf of conversations kept by a v2 restore without server import. */
+    @Serializable public data object BackupShelf : SettingsRoute
 }

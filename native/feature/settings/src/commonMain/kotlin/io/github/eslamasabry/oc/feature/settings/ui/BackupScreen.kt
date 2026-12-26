@@ -42,7 +42,12 @@ import io.github.eslamasabry.oc.ui.words.res.backupConflictSecrets
 import io.github.eslamasabry.oc.ui.words.res.backupConflictServer
 import io.github.eslamasabry.oc.ui.words.res.backupConflictSettings
 import io.github.eslamasabry.oc.ui.words.res.backupConflictSkip
+import io.github.eslamasabry.oc.ui.words.res.backupBulkArchive
+import io.github.eslamasabry.oc.ui.words.res.backupBulkKeep
+import io.github.eslamasabry.oc.ui.words.res.backupBulkSkip
 import io.github.eslamasabry.oc.ui.words.res.backupExported
+import io.github.eslamasabry.oc.ui.words.res.backupExportedSize
+import io.github.eslamasabry.oc.ui.words.res.backupExportedTruncated
 import io.github.eslamasabry.oc.ui.words.res.backupExportAction
 import io.github.eslamasabry.oc.ui.words.res.backupExportTitle
 import io.github.eslamasabry.oc.ui.words.res.backupImportAction
@@ -57,11 +62,16 @@ import io.github.eslamasabry.oc.ui.words.res.backupProblemEmpty
 import io.github.eslamasabry.oc.ui.words.res.backupProblemNotABackup
 import io.github.eslamasabry.oc.ui.words.res.backupProblemStorage
 import io.github.eslamasabry.oc.ui.words.res.backupProblemTooNew
+import io.github.eslamasabry.oc.ui.words.res.backupPreflightSummary
+import io.github.eslamasabry.oc.ui.words.res.backupPreflightTaken
 import io.github.eslamasabry.oc.ui.words.res.backupProblemV1Rejected
+import io.github.eslamasabry.oc.ui.words.res.backupServerFilesNote
 import io.github.eslamasabry.oc.ui.words.res.backupReadonlyShelf
 import io.github.eslamasabry.oc.ui.words.res.backupRestoreCancel
 import io.github.eslamasabry.oc.ui.words.res.backupRestoreConfirm
 import io.github.eslamasabry.oc.ui.words.res.backupRestored
+import io.github.eslamasabry.oc.ui.words.res.backupShelfEntry
+import io.github.eslamasabry.oc.ui.words.res.backupShelfTitle
 import io.github.eslamasabry.oc.ui.words.res.backupTextOnly
 import io.github.eslamasabry.oc.ui.words.res.backupTitle
 import io.github.eslamasabry.oc.ui.words.res.backupWarningBody
@@ -97,19 +107,27 @@ public fun BackupScreen(ui: BackupUi, vm: BackupViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(Space.S3.dp),
         ) {
             (ui.notice as? BackupNotice.Refused)?.let { KitNotice(noticeText(it)) }
-            ui.exportReceipt?.let {
+            ui.exportReceipt?.let { receipt ->
                 KitNotice(
                     stringResource(
                         Res.string.backupExported,
-                        it.sessions.toString(),
-                        it.settings.toString(),
-                        it.secrets.toString(),
+                        receipt.sessions.toString(),
+                        receipt.settings.toString(),
+                        receipt.secrets.toString(),
+                    ),
+                )
+                if (receipt.truncated) KitNotice(stringResource(Res.string.backupExportedTruncated))
+                KitNotice(
+                    stringResource(
+                        Res.string.backupExportedSize,
+                        (receipt.compressedBytes / BYTES_PER_KIB).toString(),
                     ),
                 )
             }
             ExportBody(ui, vm)
             ImportBody(ui, vm)
             RestoreResultNotes(ui)
+            ShelfEntry(vm)
         }
     }
     BackupDialogs(ui, vm)
@@ -154,6 +172,7 @@ private fun ExportBody(ui: BackupUi, vm: BackupViewModel) {
         checked = ui.includeServerFiles,
         onCheckedChange = { vm.on(BackupEvent.Export.ServerFiles(it)) },
     )
+    KitGroupNote(stringResource(Res.string.backupServerFilesNote))
     KitButton(
         label = stringResource(Res.string.backupExportAction),
         enabled = KitEnabled.of(!ui.busy, null),
@@ -171,17 +190,30 @@ private fun ImportBody(ui: BackupUi, vm: BackupViewModel) {
         onClick = { vm.on(BackupEvent.Restore.Choose) },
     )
     val preflight = ui.preflight ?: return
-    KitNotice("${preflight.displayName} · ${preflight.sessions} · ${preflight.settings} · ${preflight.secrets}")
+    KitNotice(
+        stringResource(
+            Res.string.backupPreflightSummary,
+            preflight.displayName,
+            preflight.sessions.toString(),
+            preflight.settings.toString(),
+            preflight.secrets.toString(),
+        ),
+    )
+    preflight.createdAt?.let { KitGroupNote(stringResource(Res.string.backupPreflightTaken, it)) }
     ConflictGroup(
         stringResource(Res.string.backupConflictSettings),
         preflight.settingConflicts,
         ui.settingChoices,
-    ) { key, choice -> vm.on(BackupEvent.Restore.SettingChoice(key, choice)) }
+        { key, choice -> vm.on(BackupEvent.Restore.SettingChoice(key, choice)) },
+        { choice -> vm.on(BackupEvent.Restore.BulkSettings(choice)) },
+    )
     ConflictGroup(
         stringResource(Res.string.backupConflictSecrets),
         preflight.secretConflicts,
         ui.secretChoices,
-    ) { key, choice -> vm.on(BackupEvent.Restore.SecretChoice(key, choice)) }
+        { key, choice -> vm.on(BackupEvent.Restore.SecretChoice(key, choice)) },
+        { choice -> vm.on(BackupEvent.Restore.BulkSecrets(choice)) },
+    )
     if (preflight.serverProviderConflicts > 0) {
         KitSwitchRow(
             title = stringResource(Res.string.backupConflictServer),
@@ -207,6 +239,7 @@ private fun ConflictGroup(
     items: List<BackupConflictPreview>,
     choices: Map<String, BackupConflictChoice>,
     onChoice: (String, BackupConflictChoice) -> Unit,
+    onBulk: (BackupConflictChoice) -> Unit,
 ) {
     if (items.isEmpty()) return
     KitSectionLabel(title)
@@ -223,6 +256,35 @@ private fun ConflictGroup(
                 onClick = { onChoice(item.key, nextChoice(choice)) },
             )
         }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Space.S2.dp)) {
+        KitButton(
+            label = stringResource(Res.string.backupBulkKeep),
+            role = KitButtonRole.Secondary,
+            onClick = { onBulk(BackupConflictChoice.KEEP_LOCAL) },
+        )
+        KitButton(
+            label = stringResource(Res.string.backupBulkArchive),
+            role = KitButtonRole.Secondary,
+            onClick = { onBulk(BackupConflictChoice.USE_ARCHIVE) },
+        )
+        KitButton(
+            label = stringResource(Res.string.backupBulkSkip),
+            role = KitButtonRole.Tertiary,
+            onClick = { onBulk(BackupConflictChoice.SKIP) },
+        )
+    }
+}
+
+@Composable
+private fun ShelfEntry(vm: BackupViewModel) {
+    KitSectionLabel(stringResource(Res.string.backupShelfTitle))
+    KitRowGroup {
+        KitRow(
+            title = stringResource(Res.string.backupShelfEntry),
+            trailing = KitRowTrailing.Chevron,
+            onClick = { vm.on(BackupEvent.OpenShelf) },
+        )
     }
 }
 
@@ -298,6 +360,7 @@ private fun noticeText(notice: BackupNotice.Refused): String =
             stringResource(Res.string.backupProblemStorage)
     }
 
+private const val BYTES_PER_KIB = 1024
 private const val DAYS_WEEK = 7
 private const val DAYS_MONTH = 30
 private const val DAYS_QUARTER = 90

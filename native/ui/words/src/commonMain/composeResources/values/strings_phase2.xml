@@ -79,4 +79,26 @@
     <string name="backupProblemEmpty">There is nothing to back up.</string>
     <string name="backupProblemDevice">Could not open the file picker.</string>
     <string name="backupProblemStorage">The device refused to write the backup.</string>
+    <string name="backupPreflightSummary">%1$s — %2$s conversations, %3$s settings, %4$s credentials.</string>
+    <string name="backupServerFilesNote">Only exported when connected to this phone\'s built-in server and credentials are included.</string>
+    <string name="backupBulkKeep">Keep all local</string>
+    <string name="backupBulkArchive">Use all from backup</string>
+    <string name="backupBulkSkip">Skip all conflicts</string>
+    <string name="backupShelfEntry">Restored read-only conversations</string>
+    <string name="backupShelfTitle">Read-only backup conversations</string>
+    <string name="backupShelfListTitle">Conversations kept from backups</string>
+    <string name="backupShelfNotice">Read-only conversations restored from a backup, kept on this phone and not imported into the server.</string>
+    <string name="backupShelfEmpty">No read-only conversations have been kept on this phone yet.</string>
+    <string name="backupShelfLoading">Loading…</string>
+    <string name="backupShelfUntitled">Untitled conversation</string>
+    <string name="backupShelfMessagesCount">%1$s messages</string>
+    <string name="backupShelfNoMessages">This conversation has no text messages.</string>
+    <string name="backupShelfRoleUser">You</string>
+    <string name="backupShelfRoleAssistant">Assistant</string>
+    <string name="backupShelfRoleSystem">System</string>
+    <string name="backupShelfRoleOther">Message</string>
+    <string name="backupShelfAllConversations">All restored conversations</string>
+    <string name="backupExportedTruncated">Conversation limit reached: the 500 most recent conversations were exported.</string>
+    <string name="backupExportedSize">Archive size: %1$s KB</string>
+    <string name="backupPreflightTaken">Taken: %1$s</string>
 </resources>

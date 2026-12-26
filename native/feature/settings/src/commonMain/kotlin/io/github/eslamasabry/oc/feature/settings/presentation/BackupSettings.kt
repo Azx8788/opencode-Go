@@ -16,6 +16,7 @@ import io.github.eslamasabry.oc.engine.settings.backup.BackupProblem
 import io.github.eslamasabry.oc.engine.settings.backup.BackupRestoreChoices
 import io.github.eslamasabry.oc.engine.settings.backup.BackupRestoreReceipt
 import io.github.eslamasabry.oc.ui.routes.AppNavigator
+import io.github.eslamasabry.oc.ui.routes.SettingsRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,9 +41,13 @@ public sealed interface BackupEvent {
         public data class SettingChoice(val key: String, val choice: BackupConflictChoice) : Restore
         public data class SecretChoice(val key: String, val choice: BackupConflictChoice) : Restore
         public data class ServerConflict(val useArchive: Boolean) : Restore
+        public data class BulkSettings(val choice: BackupConflictChoice) : Restore
+        public data class BulkSecrets(val choice: BackupConflictChoice) : Restore
         public data object Confirm : Restore
         public data object Cancel : Restore
     }
+
+    public data object OpenShelf : BackupEvent
 
     public data object ClearNotice : BackupEvent
 }
@@ -86,6 +91,7 @@ public class BackupViewModel(private val port: BackupPort, private val nav: AppN
         when (event) {
             is BackupEvent.Export -> onExport(event)
             is BackupEvent.Restore -> onRestore(event)
+            BackupEvent.OpenShelf -> nav.open(SettingsRoute.BackupShelf)
             BackupEvent.ClearNotice -> mutable.update { it.copy(notice = null) }
         }
     }
@@ -117,6 +123,20 @@ public class BackupViewModel(private val port: BackupPort, private val nav: AppN
                 mutable.update { it.copy(secretChoices = it.secretChoices + (event.key to event.choice)) }
             is BackupEvent.Restore.ServerConflict ->
                 mutable.update { it.copy(useArchiveForServerConflicts = event.useArchive) }
+            is BackupEvent.Restore.BulkSettings ->
+                mutable.update { state ->
+                    state.copy(
+                        settingChoices =
+                            state.preflight?.settingConflicts.orEmpty().associate { it.key to event.choice },
+                    )
+                }
+            is BackupEvent.Restore.BulkSecrets ->
+                mutable.update { state ->
+                    state.copy(
+                        secretChoices =
+                            state.preflight?.secretConflicts.orEmpty().associate { it.key to event.choice },
+                    )
+                }
         }
     }
 

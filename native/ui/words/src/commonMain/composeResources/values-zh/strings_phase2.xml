@@ -79,4 +79,26 @@
     <string name="backupProblemEmpty">没有可备份的内容。</string>
     <string name="backupProblemDevice">无法打开文件选择器。</string>
     <string name="backupProblemStorage">设备拒绝写入备份。</string>
+    <string name="backupPreflightSummary">%1$s — %2$s 个会话、%3$s 项设置、%4$s 项凭据。</string>
+    <string name="backupServerFilesNote">仅在连接本机内置服务器且包含凭据时导出。</string>
+    <string name="backupBulkKeep">全部保留本机</string>
+    <string name="backupBulkArchive">全部使用备份</string>
+    <string name="backupBulkSkip">跳过全部冲突</string>
+    <string name="backupShelfEntry">恢复的只读会话</string>
+    <string name="backupShelfTitle">备份只读会话</string>
+    <string name="backupShelfListTitle">从备份保留的会话</string>
+    <string name="backupShelfNotice">来自备份恢复的只读会话，保存在本机，未导入服务器。</string>
+    <string name="backupShelfEmpty">本机还没有保留的只读会话。</string>
+    <string name="backupShelfLoading">正在读取…</string>
+    <string name="backupShelfUntitled">未命名会话</string>
+    <string name="backupShelfMessagesCount">%1$s 条消息</string>
+    <string name="backupShelfNoMessages">此会话没有可显示的文本消息。</string>
+    <string name="backupShelfRoleUser">你</string>
+    <string name="backupShelfRoleAssistant">助手</string>
+    <string name="backupShelfRoleSystem">系统</string>
+    <string name="backupShelfRoleOther">消息</string>
+    <string name="backupShelfAllConversations">全部恢复会话</string>
+    <string name="backupExportedTruncated">已达到 500 个会话上限：仅导出最近的 500 个会话。</string>
+    <string name="backupExportedSize">归档大小：%1$s KB</string>
+    <string name="backupPreflightTaken">导出时间：%1$s</string>
 </resources>

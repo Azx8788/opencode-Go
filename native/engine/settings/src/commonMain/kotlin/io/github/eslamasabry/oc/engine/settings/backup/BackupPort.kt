@@ -50,6 +50,7 @@ public data class BackupExportReceipt(
     public val serverFiles: Int,
     public val truncated: Boolean,
     public val compressedBytes: Long,
+    public val uncompressedBytes: Long = 0L,
 )
 
 /** Masked preview of one conflicting key (full values never reach UI state). */

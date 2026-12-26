@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
         graph.composerFiles.attach(this)
         graph.androidSessionImportFiles.attach(this)
         graph.projectExport.attach(this)
+        graph.androidBackupPort.attach(this)
         // The once-only Termux notice joins the app notice slot (idempotent).
         (graph as AppNoticesAccessors).appNotices.follow(graph.termuxRetired.notice)
         // DecorView's DecorContext need not wrap this Activity; pass the actual window for
@@ -168,6 +169,7 @@ class MainActivity : ComponentActivity() {
         // No enableEdgeToEdge() here (B-270): it could not undo the fitted decor, and its light/dark guess from the
         // phone's mode turned the status-bar icons dark over the app's dark page after every return.
         appGraph.projectExport.activate(this)
+        appGraph.androidBackupPort.activate(this)
         platformHub.onResumed(this)
         // The person is in the app: a notification's "couldn't stop it" words have been seen.
         attentionRuntime.onAppOpened()
@@ -175,6 +177,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         appGraph.projectExport.detach(this)
+        appGraph.androidBackupPort.detach(this)
         shellReady = false
         appGraph.composerFiles.detach(this)
         appGraph.androidSessionImportFiles.detach(this)

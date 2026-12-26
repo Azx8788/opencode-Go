@@ -405,7 +405,7 @@ public object BackupZipReader {
         }
 
         fun result(): BackupArchiveData {
-            val manifest = BackupManifest.decode(manifestRaw ?: throw IOException("missing manifest"))
+            val manifest = BackupManifest.decode(manifestRaw ?: throw BackupFormatRejected(BackupReadFailure.Missing))
             val problem = BackupManifest.problem(manifest)
             if (problem != null) throw BackupFormatRejected(problem)
             return BackupArchiveData(
