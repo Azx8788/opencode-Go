@@ -11,6 +11,8 @@ import io.github.eslamasabry.oc.core.data.cache.LastKnown
 import io.github.eslamasabry.oc.core.data.cache.ServerMark
 import io.github.eslamasabry.oc.core.data.kv.PrefValue
 import io.github.eslamasabry.oc.core.data.migration.StateMigrationGate
+import io.github.eslamasabry.oc.core.net.HttpClientFactory
+import io.github.eslamasabry.oc.core.net.okhttp.OkHttpEngineFactory
 import io.github.eslamasabry.oc.core.model.BackendKind
 import io.github.eslamasabry.oc.core.security.Redactor
 import io.github.eslamasabry.oc.core.testing.TestClock
@@ -101,7 +103,8 @@ class OwnProviderLinkTest {
         val scope = AppCoroutineScope(backgroundScope.coroutineContext)
         return Fixture(stores, auth) {
             val phones = AppPhoneAgents(app, dispatchers, stores, setupJobs, registry, redactor, payloads, auth)
-            phones to AppPhoneOwnProviders(app, dispatchers, stores, phones, redactor, auth, scope)
+            val gateway = AppClaudeGateway(stores, dispatchers, HttpClientFactory(OkHttpEngineFactory()), redactor)
+            phones to AppPhoneOwnProviders(app, dispatchers, stores, phones, redactor, auth, scope, gateway)
         }
     }
 

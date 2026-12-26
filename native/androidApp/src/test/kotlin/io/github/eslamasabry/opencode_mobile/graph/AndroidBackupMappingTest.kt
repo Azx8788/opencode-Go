@@ -76,7 +76,7 @@ class AndroidBackupMappingTest {
         }
     }
 
-    private class FakeServerTarget(private val files: Map<String, ByteArray>) : BackupServerFileTarget {
+    private class FakeServerTarget(private val files: MutableMap<String, ByteArray>) : BackupServerFileTarget {
         override fun read(path: String): ByteArray? = files[path]
 
         override fun write(path: String, bytes: ByteArray) {
@@ -188,7 +188,7 @@ class AndroidBackupMappingTest {
 
     private fun localServerTarget(): BackupServerFileTarget =
         FakeServerTarget(
-            mapOf(
+            mutableMapOf(
                 ".oc-opencode2/config/opencode/opencode.json" to
                     bytes("""{"providers":{"providerA":{"k":1},"providerB":{"k":9}}}"""),
             ),
