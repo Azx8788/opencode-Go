@@ -66,6 +66,14 @@ internal fun ColumnScope.LocalDataBody(ui: LocalDataUi, actions: SettingsActions
                 else emptyList(),
         )
     }
+    KitRowGroup {
+        KitRow(
+            title = stringResource(Res.string.backupTitle),
+            trailing = KitRowTrailing.Chevron,
+            onClick = { actions.onOutside(SettingsOutside.Backup) },
+        )
+    }
+    Spacer(Modifier.height(Space.S6.dp))
     val facts = ui.facts
     if (facts == null) {
         KitGroupNote(stringResource(Res.string.settings40_storage_reading))

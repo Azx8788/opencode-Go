@@ -43,4 +43,7 @@ public sealed interface SettingsRoute : AppRoute {
         val profileId: String,
         val providerId: String = "openai",
     ) : SettingsRoute
+
+    /** Phase 2.3: whole-device backup v2 export and import. */
+    @Serializable public data object Backup : SettingsRoute
 }

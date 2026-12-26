@@ -94,6 +94,8 @@ public enum class SettingsOutside {
     ThisPhone,
     /** This phone's App storage page (what the app keeps, with sizes and the clear actions): the real Storage. */
     AppStorage,
+    /** Phase 2.3: whole-device backup v2 export and import. */
+    Backup,
     ModelAndMode,
     Providers,
     ProviderAdvanced,

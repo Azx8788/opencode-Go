@@ -387,6 +387,7 @@ dependencies {
             ":engine:team", // s23-team: AI Team
             ":feature:team",
             ":android:claude-gateway", // Phase 2.2: loopback Claude Code OpenAI <-> Anthropic bridge
+            ":android:backup", // v2 whole-device backup archive format and restore engine
         )
         .forEach { implementation(project(it)) }
     implementation(platform(libs.firebase.bom))

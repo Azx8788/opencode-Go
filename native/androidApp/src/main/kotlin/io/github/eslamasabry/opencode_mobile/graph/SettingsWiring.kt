@@ -465,6 +465,7 @@ class AndroidSettingsHost(
             // E14-S01: Flutter opens This phone once OpenCode is set up here, else its setup.
             SettingsOutside.ThisPhone -> nav.open(thisPhoneRoute(phoneSetUp()))
             SettingsOutside.AppStorage -> nav.open(PhoneRoute.ManageSpace)
+            SettingsOutside.Backup -> nav.open(SettingsRoute.Backup)
             // One saved server (several go through Settings' By server page): its own page.
             SettingsOutside.DefaultShell,
             SettingsOutside.Permissions -> {
@@ -754,6 +755,7 @@ internal val SETTINGS_OPENS: Set<SettingsOutside> =
         SettingsOutside.Servers,
         SettingsOutside.ThisPhone,
         SettingsOutside.AppStorage,
+        SettingsOutside.Backup,
         SettingsOutside.Usage,
         SettingsOutside.UsageAlerts,
         SettingsOutside.Agents,
