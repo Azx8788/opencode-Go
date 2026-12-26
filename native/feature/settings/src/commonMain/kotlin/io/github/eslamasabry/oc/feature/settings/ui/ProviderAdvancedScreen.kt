@@ -29,9 +29,6 @@ import io.github.eslamasabry.oc.ui.kit.frame.KitTopBarExit
 import io.github.eslamasabry.oc.ui.kit.frame.kitPageScrollState
 import io.github.eslamasabry.oc.ui.kit.input.KitField
 import io.github.eslamasabry.oc.ui.kit.input.KitFieldKind
-import io.github.eslamasabry.oc.ui.kit.modal.KitConfirm
-import io.github.eslamasabry.oc.ui.kit.modal.KitConfirmKind
-import io.github.eslamasabry.oc.ui.kit.modal.KitConfirmSpec
 import io.github.eslamasabry.oc.ui.kit.row.KitRow
 import io.github.eslamasabry.oc.ui.kit.row.KitRowGroup
 import io.github.eslamasabry.oc.ui.kit.row.KitRowTrailing
@@ -39,9 +36,6 @@ import io.github.eslamasabry.oc.ui.kit.row.KitSectionLabel
 import io.github.eslamasabry.oc.ui.kit.row.KitSwitchRow
 import io.github.eslamasabry.oc.ui.kit.state.KitNotice
 import io.github.eslamasabry.oc.ui.words.res.Res
-import io.github.eslamasabry.oc.ui.words.res.claudeGwNotRunning
-import io.github.eslamasabry.oc.ui.words.res.claudeGwRunning
-import io.github.eslamasabry.oc.ui.words.res.claudeGwStop
 import io.github.eslamasabry.oc.ui.words.res.kitTopBarBack
 import io.github.eslamasabry.oc.ui.words.res.provAdvActive
 import io.github.eslamasabry.oc.ui.words.res.provAdvAddHeader
@@ -63,9 +57,7 @@ import io.github.eslamasabry.oc.ui.words.res.provAdvKeyLabel
 import io.github.eslamasabry.oc.ui.words.res.provAdvKeyValue
 import io.github.eslamasabry.oc.ui.words.res.provAdvKeysTitle
 import io.github.eslamasabry.oc.ui.words.res.provAdvModelId
-import io.github.eslamasabry.oc.ui.words.res.provAdvPinAction
 import io.github.eslamasabry.oc.ui.words.res.provAdvPinAddress
-import io.github.eslamasabry.oc.ui.words.res.provAdvPinConfirmTitle
 import io.github.eslamasabry.oc.ui.words.res.provAdvPinFingerprint
 import io.github.eslamasabry.oc.ui.words.res.provAdvPinReview
 import io.github.eslamasabry.oc.ui.words.res.provAdvPinTitle
@@ -119,29 +111,7 @@ public fun ProviderAdvancedScreen(
             TemplatesSection(ui, vm)
         }
     }
-    val pending = ui.pendingPinAddress to ui.pendingPinFingerprint
-    val old = ui.pins[ProviderOrigins.originOf(pending.first).orEmpty()]?.fingerprintSha256
-    val consequences =
-        buildList {
-            add("${pending.first} · ${ProviderOrigins.colonHex(pending.second)}")
-            if (old != null && old != pending.second) add("Old: ${ProviderOrigins.colonHex(old)}")
-        }
-    KitConfirm(
-        spec =
-            if (ui.pinConfirmOpen) {
-                KitConfirmSpec(
-                    title = stringResource(Res.string.provAdvPinConfirmTitle),
-                    confirmLabel = stringResource(Res.string.provAdvPinAction),
-                    kind = KitConfirmKind.Neutral,
-                    body = stringResource(Res.string.provAdvPinFingerprint),
-                    consequences = consequences,
-                )
-            } else {
-                null
-            },
-        onConfirm = vm::confirmPendingPin,
-        onCancel = vm::dismissPinConfirm,
-    )
+    PinConfirmDialog(ui, vm)
 }
 
 @Composable
@@ -317,21 +287,6 @@ private fun HeadersSection(ui: ProviderAdvancedUi, vm: ProviderAdvancedViewModel
             vm.saveHeaders(ui.headers + header)
         },
     )
-}
-
-@Composable
-private fun ClaudeGatewaySection(ui: ProviderAdvancedUi, vm: ProviderAdvancedViewModel) {
-    val port = ui.claudeGatewayPort
-    if (port != null) {
-        KitNotice(stringResource(Res.string.claudeGwRunning, port.toString()))
-        KitButton(
-            label = stringResource(Res.string.claudeGwStop),
-            role = KitButtonRole.Tertiary,
-            onClick = vm::stopClaudeGateway,
-        )
-    } else {
-        KitNotice(stringResource(Res.string.claudeGwNotRunning))
-    }
 }
 
 @Composable

@@ -133,42 +133,43 @@ public class AppClaudeGateway(
         model: String?,
     ): Outcome<ClaudeGatewayPreparation> {
         val store = gatewayStore(owner)
-        val token =
-            when (val read = store.gatewayToken(owner.raw)) {
-                is Outcome.Failed -> return read
-                is Outcome.Ok -> read.value
+        return when (val read = store.gatewayToken(owner.raw)) {
+            is Outcome.Failed -> read
+            is Outcome.Ok -> {
+                val signature = signatureOf(normalized, protocol, key, model)
+                val config =
+                    ClaudeGatewayConfig(
+                        baseUrl = normalized,
+                        protocol = protocol,
+                        auth = ClaudeGatewayAuth.Bearer,
+                        apiKey = key,
+                        model = model?.trim()?.ifEmpty { null },
+                    )
+                val endpoint =
+                    active?.takeIf { it.owner == owner && it.signature == signature }?.endpoint
+                        ?: startLocked(owner, config, read.value, signature)
+                val stdin =
+                    endpoint?.let {
+                        ClaudeGatewayRouting.settingsPayload(
+                            ClaudeGatewayRouting.route(protocol, normalized, model, key, it),
+                        )
+                    }
+                if (endpoint != null && stdin != null) {
+                    ClaudeGatewayPreparation.Ready(stdin, viaGateway = true, port = endpoint.port).ok()
+                } else {
+                    ClaudeGatewayPreparation.Unavailable(GatewayUnavailableReason.GatewayNotRunning).ok()
+                }
             }
-        val signature = signatureOf(normalized, protocol, key, model)
-        val running = active?.takeIf { it.owner == owner && it.signature == signature }
-        val endpoint =
-            running?.endpoint ?: startLocked(owner, normalized, protocol, key, model, token, signature)
-        if (endpoint == null) {
-            return ClaudeGatewayPreparation.Unavailable(GatewayUnavailableReason.GatewayNotRunning).ok()
         }
-        val route = ClaudeGatewayRouting.route(protocol, normalized, model, key, endpoint)
-        val stdin = ClaudeGatewayRouting.settingsPayload(route)
-            ?: return ClaudeGatewayPreparation.Unavailable(GatewayUnavailableReason.GatewayNotRunning).ok()
-        return ClaudeGatewayPreparation.Ready(stdin, viaGateway = true, port = endpoint.port).ok()
     }
 
     private fun startLocked(
         owner: ProfileId,
-        normalized: String,
-        protocol: ClaudeUpstreamProtocol,
-        key: String,
-        model: String?,
+        config: ClaudeGatewayConfig,
         token: String,
         signature: String,
     ): ClaudeGatewayEndpoint? {
         stopLocked()
-        val config =
-            ClaudeGatewayConfig(
-                baseUrl = normalized,
-                protocol = protocol,
-                auth = ClaudeGatewayAuth.Bearer,
-                apiKey = key,
-                model = model?.trim()?.ifEmpty { null },
-            )
         val server =
             ClaudeGatewayServer(
                 config = config,
@@ -202,10 +203,7 @@ public class AppClaudeGateway(
     private fun newToken(): String {
         val bytes = ByteArray(TOKEN_BYTES)
         secureRandom.nextBytes(bytes)
-        return bytes.joinToString("") { byte ->
-            val unsigned = byte.toInt() and 0xff
-            "${HEX[unsigned ushr 4]}${HEX[unsigned and 0x0f]}"
-        }
+        return hex(bytes)
     }
 
     private fun signatureOf(
@@ -217,10 +215,7 @@ public class AppClaudeGateway(
         val digest = MessageDigest.getInstance("SHA-256").digest(
             "$base\u0000${protocol.name}\u0000${model.orEmpty()}\u0000$key".toByteArray(Charsets.UTF_8),
         )
-        return digest.joinToString("") { byte ->
-            val unsigned = byte.toInt() and 0xff
-            "${HEX[unsigned ushr 4]}${HEX[unsigned and 0x0f]}"
-        }
+        return hex(digest)
     }
 
     private data class Running(
@@ -232,9 +227,19 @@ public class AppClaudeGateway(
 
     private companion object {
         private const val TOKEN_BYTES = 32
-        private const val HEX = "0123456789abcdef"
     }
 }
+
+private const val BYTE_MASK = 0xff
+private const val HEX_MASK = 0x0f
+private const val HEX_SHIFT = 4
+private const val HEX = "0123456789abcdef"
+
+private fun hex(bytes: ByteArray): String =
+    bytes.joinToString("") { byte ->
+        val unsigned = byte.toInt() and BYTE_MASK
+        "${HEX[unsigned ushr HEX_SHIFT]}${HEX[unsigned and HEX_MASK]}"
+    }
 
 private fun ProviderWireProtocol.toUpstream(): ClaudeUpstreamProtocol? =
     when (this) {
