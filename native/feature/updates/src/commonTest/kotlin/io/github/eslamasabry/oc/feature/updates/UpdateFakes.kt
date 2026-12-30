@@ -21,8 +21,8 @@ const val PACKAGE = "io.github.eslamasabry.opencode_mobile"
 const val OWN_SIGNER = "AA11"
 val GOOD_HASH = "a".repeat(64)
 const val APK_SIZE = 40_000_000L
-const val PAGE_URL = "https://github.com/Eslamasabry/opencode-mobile-next/releases/tag/v2.2.0+58"
-private const val FILES = "https://github.com/Eslamasabry/opencode-mobile-next/releases/download/v2.2.0+58"
+const val PAGE_URL = "https://github.com/Azx8788/opencode-Go/releases/tag/v2.2.0+58"
+private const val FILES = "https://github.com/Azx8788/opencode-Go/releases/download/v2.2.0+58"
 
 /** GitHub's latest-release reply for 2.2.0+58: one universal APK and SHA256SUMS. */
 val RELEASE_JSON =
