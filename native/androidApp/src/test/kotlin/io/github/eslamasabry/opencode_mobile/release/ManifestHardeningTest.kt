@@ -70,6 +70,7 @@ class ManifestHardeningTest {
     fun `E15-S01 the hardening adds no component`() {
         val app = application()
         val components = listOf("activity", "activity-alias", "service", "receiver", "provider").sumOf { app.children(it).size }
-        assertEquals(14, components, "the app manifest's component count changed; update this only with a component story")
+        // 15 = the 14 of Phase 1 plus the SAF DocumentsProvider of Phase 3.4 (plan 16 §1.8.1 CR16-20).
+        assertEquals(15, components, "the app manifest's component count changed; update this only with a component story")
     }
 }

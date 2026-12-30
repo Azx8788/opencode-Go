@@ -13,6 +13,7 @@ import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
@@ -485,7 +486,11 @@ class ClaudeGatewayServerTest {
         assertEquals(fixedPort, server.port)
         server.stop()
         assertFalse(server.isRunning)
-        ServerSocket(fixedPort, 1, InetAddress.getByName("127.0.0.1")).use { rebound ->
+        // A connection made to the gateway while it started can leave the port in TIME_WAIT; the gateway itself
+        // binds with SO_REUSEADDR, so this released-port check must too or the test races the OS for the port.
+        ServerSocket().use { rebound ->
+            rebound.reuseAddress = true
+            rebound.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), fixedPort))
             assertEquals(fixedPort, rebound.localPort)
         }
         repeat(3) {
