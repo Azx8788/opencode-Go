@@ -2,7 +2,9 @@
 
 English (`ui/words/src/commonMain/composeResources/values/`, plus the Android `res` folders listed in
 `translate/translate.py` `ROOTS`) is the source of truth. Flutter is frozen. Every other language is a
-`values-<tag>` folder next to it. This file is the runbook for adding and keeping translations.
+`values-<tag>` folder next to it. For OpenCode Go, add new native copy in **English (`values/`) and
+Simplified Chinese (`values-zh/`)**. `Drift` requires both. Other inherited translations are optional for new
+keys; existing entries still have to match the source keys and placeholder types.
 
 ## Pieces
 
@@ -29,10 +31,10 @@ the app reads; `androidApp` generates `locales_config.xml` with the same rule. N
 
 ```bash
 cd native
-python3 tools/strings/translate/translate.py status --locales es pt ru vi id fr     # what is open
-python3 tools/strings/translate/translate.py plan --locale es --out /tmp/b/es --batch-size 80
-#   one agent per language and slice reads the batch files and writes <batch>.out.json next to each (below)
-python3 tools/strings/translate/translate.py apply /tmp/b/es/es-*.json               # validates, writes XML + state
+python3 tools/strings/translate/translate.py status --locales zh
+python3 tools/strings/translate/translate.py plan --locale zh --out /tmp/b/zh --batch-size 80
+#   Write the translations to <batch>.out.json next to each batch (below).
+python3 tools/strings/translate/translate.py apply /tmp/b/zh/zh-001-strings_phase3.json  # use the plan filename
 ~/tools/vgradle <agent> :tools:strings:test :quality:test                           # the gates (or CI lane=fast)
 ```
 

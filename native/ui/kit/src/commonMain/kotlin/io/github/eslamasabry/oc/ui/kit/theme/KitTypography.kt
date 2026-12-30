@@ -33,9 +33,9 @@ public class KitFontFamilies(public val sans: FontFamily, public val mono: FontF
  * the bundled static IBM Plex Sans Arabic faces (owner decision 2026-11-29, `fonts/PROVENANCE.md`), Geist Mono kept.
  */
 @Composable
-internal fun rememberKitFonts(arabic: Boolean): KitFontFamilies {
-    val sans = if (arabic) arabicSans() else geistSans()
-    val mono =
+internal fun rememberKitFonts(arabic: Boolean, appFontFamily: FontFamily? = null): KitFontFamilies {
+    val baseSans = if (arabic) arabicSans() else geistSans()
+    val baseMono =
         FontFamily(
             TypeScale.monoWeights.flatMap { w ->
                 listOf(
@@ -44,7 +44,9 @@ internal fun rememberKitFonts(arabic: Boolean): KitFontFamilies {
                 )
             },
         )
-    return remember(arabic, sans, mono) { KitFontFamilies(sans, mono) }
+    val sans = appFontFamily ?: baseSans
+    val mono = appFontFamily ?: baseMono
+    return remember(arabic, appFontFamily, sans, mono) { KitFontFamilies(sans, mono) }
 }
 
 @Composable
@@ -85,22 +87,44 @@ private fun arabicFace(weight: Int): FontResource =
 
 private fun variation(weight: Int) = FontVariation.Settings(FontVariation.weight(weight))
 
-/** One `TextStyle` per role, built once per (fonts, locale). Proportional leading = Flutter's default distribution. */
+/** One `TextStyle` per role, built once per (fonts, locale, application theme). Proportional leading = Flutter's default distribution. */
 @Immutable
-public class KitTypography internal constructor(private val fonts: KitFontFamilies, private val arabic: Boolean) {
+public class KitTypography internal constructor(
+    private val fonts: KitFontFamilies,
+    private val arabic: Boolean,
+    private val appTheme: io.github.eslamasabry.oc.ui.design.color.AppTheme? = null,
+    private val chatFontFamily: FontFamily? = null,
+) {
     private val styles: Map<TypeRole, TextStyle> = TypeRole.entries.associateWith(::build)
 
     public fun style(role: TypeRole): TextStyle = styles.getValue(role)
 
+    /** Chat-only font hook: changes message body prose, leaving the composer and app chrome untouched. */
+    public fun chatStyle(role: TypeRole): TextStyle =
+        if (role == TypeRole.Body && chatFontFamily != null) style(role).copy(fontFamily = chatFontFamily)
+        else style(role)
+
     private fun build(role: TypeRole): TextStyle {
         val spec = TypeScale.forLocale(role, arabic)
+        val family =
+            when {
+                spec.family == TypeFamily.Mono -> fonts.mono
+                !arabic && appTheme == io.github.eslamasabry.oc.ui.design.color.AppTheme.Claude &&
+                    role in SERIF_ROLES -> FontFamily.Serif
+                else -> fonts.sans
+            }
         return TextStyle(
-            fontFamily = if (spec.family == TypeFamily.Mono) fonts.mono else fonts.sans,
+            fontFamily = family,
             fontSize = spec.sizeSp.sp,
             lineHeight = spec.lineHeightSp.sp,
             fontWeight = FontWeight(spec.weight),
             letterSpacing = spec.trackingSp.sp,
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None),
         )
+    }
+
+    private companion object {
+        /** Claude's paper/ink voice: titles and prose use the serif face; controls stay sans. */
+        val SERIF_ROLES: Set<TypeRole> = setOf(TypeRole.LargeTitle, TypeRole.Title, TypeRole.Headline, TypeRole.Body, TypeRole.RowTitle)
     }
 }

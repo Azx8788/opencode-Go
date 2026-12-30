@@ -82,6 +82,11 @@ public interface SettingsActions {
 
     public fun onOutside(place: SettingsOutside)
 
+    /** Phase 3.5: open All files access in system settings; refresh the log mirror after returning. */
+    public fun onGrantAllFilesAccess() {}
+
+    public fun onRefreshLogMirror() {}
+
     public fun onMode(mode: AppearanceMode)
 
     public fun onPack(pack: PackId)

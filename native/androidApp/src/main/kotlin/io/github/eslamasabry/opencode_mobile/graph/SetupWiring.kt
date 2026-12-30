@@ -16,6 +16,7 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.github.eslamasabry.oc.android.platform.AndroidNetworkStatus
+import io.github.eslamasabry.oc.android.shizuku.ShizukuLinuxAccess
 import io.github.eslamasabry.oc.core.common.*
 import io.github.eslamasabry.oc.core.common.AppCoroutineScope
 import io.github.eslamasabry.oc.core.common.AppDispatchers
@@ -407,7 +408,10 @@ class BuiltinSetupFinisher(
      * answering, and a start would report success for the OLD version: fail instead.
      */
     private suspend fun restartOnto(linux: BuiltinLinux): Outcome<Unit> {
-        val stopped = replaceRunningServer(dispatchers.io) { linux.stopServer() }
+        val stopped = replaceRunningServer(dispatchers.io) {
+            linux.stopServer()
+            ShizukuLinuxAccess.sync(app, linux.rootfs, linux.prootIsConfined, false)
+        }
         return if (stopped is Outcome.Failed) stopped else runtime.startServer()
     }
 

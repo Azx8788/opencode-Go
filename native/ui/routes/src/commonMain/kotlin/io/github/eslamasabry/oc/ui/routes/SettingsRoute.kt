@@ -49,4 +49,14 @@ public sealed interface SettingsRoute : AppRoute {
 
     /** Phase 2.3: read-only shelf of conversations kept by a v2 restore without server import. */
     @Serializable public data object BackupShelf : SettingsRoute
+
+    /** Phase 3.4: system file picker access to the app's private storage (SAF DocumentsProvider). */
+    @Serializable public data object InternalStorage : SettingsRoute
+    @Serializable public data object Shizuku : SettingsRoute
+
+    /** Phase 3.3: Lucent/Claude application theme and its independent comfort controls. */
+    @Serializable public data object AppTheme : SettingsRoute
+
+    /** Phase 3.2: app font library and chat font selection. */
+    @Serializable public data object AppFonts : SettingsRoute
 }

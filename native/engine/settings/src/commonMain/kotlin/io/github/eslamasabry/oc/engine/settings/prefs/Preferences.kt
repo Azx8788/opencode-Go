@@ -179,6 +179,9 @@ public class Preferences(
         // Ink is the default: choosing it removes the key.
         is PreferenceChange.WaitMarks ->
             mapOf(K.WAIT_MARKS to change.value.wire.takeIf { change.value != WaitMarksChoice.Ink })
+        is PreferenceChange.ApplicationTheme ->
+            mapOf(K.APPLICATION_THEME to change.value.encode().takeIf { change.value != ApplicationThemeSettings.Defaults })
+        is PreferenceChange.AppFonts -> mapOf(K.APP_FONTS to change.value.encode())
         else -> emptyMap()
     }
 
@@ -263,6 +266,8 @@ public class Preferences(
                 reasoningExpanded = bool(K.REASONING, false),
                 timestampsVisible = bool(K.TIMESTAMPS, false),
                 waitMarks = wireOf<WaitMarksChoice>(raw(K.WAIT_MARKS)) ?: WaitMarksChoice.Ink,
+                applicationTheme = ApplicationThemeSettings.decode(raw(K.APPLICATION_THEME) as? String),
+                appFonts = AppFontsState.decode(raw(K.APP_FONTS) as? String, raw(K.CHAT_FONT) as? String),
             )
         }
     }

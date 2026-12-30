@@ -143,6 +143,18 @@
             android:isolatedProcess="true"
             android:process=":local_pdf" />
         <!-- P12-FILES Open with: read-only grants to the private cache copy of one opened project file. -->
+        <!-- Phase 3.4: SAF root behind "App storage in file manager". Exposes filesDir read/write through the system
+             picker; MANAGE_DOCUMENTS keeps direct queries to the system documents UI. -->
+        <provider
+            android:name="io.github.eslamasabry.oc.android.storage.InternalStorageProvider"
+            android:authorities="${applicationId}.internalstorage"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

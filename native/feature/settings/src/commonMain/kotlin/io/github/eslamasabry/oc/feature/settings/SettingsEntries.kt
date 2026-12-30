@@ -18,15 +18,23 @@ import io.github.eslamasabry.oc.feature.settings.automation.AutomationSection
 import io.github.eslamasabry.oc.feature.settings.automation.AutomationViewModel
 import io.github.eslamasabry.oc.feature.settings.monitor.MonitoringSection
 import io.github.eslamasabry.oc.feature.settings.monitor.MonitoringViewModel
+import io.github.eslamasabry.oc.feature.settings.presentation.AppThemeViewModel
+import io.github.eslamasabry.oc.feature.settings.presentation.AppFontsViewModel
 import io.github.eslamasabry.oc.feature.settings.presentation.BackupShelfViewModel
 import io.github.eslamasabry.oc.feature.settings.presentation.BackupViewModel
+import io.github.eslamasabry.oc.feature.settings.presentation.InternalStorageViewModel
+import io.github.eslamasabry.oc.feature.settings.presentation.ShizukuViewModel
+import io.github.eslamasabry.oc.feature.settings.ui.ShizukuScreen
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsHost
 import io.github.eslamasabry.oc.feature.settings.presentation.PermissionSettingsViewModel
 import io.github.eslamasabry.oc.feature.settings.presentation.ProviderAdvancedViewModel
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsPage
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsViewModel
+import io.github.eslamasabry.oc.feature.settings.ui.AppThemeScreen
+import io.github.eslamasabry.oc.feature.settings.ui.AppFontsScreen
 import io.github.eslamasabry.oc.feature.settings.ui.BackupScreen
 import io.github.eslamasabry.oc.feature.settings.ui.BackupShelfScreen
+import io.github.eslamasabry.oc.feature.settings.ui.InternalStorageScreen
 import io.github.eslamasabry.oc.feature.settings.ui.SettingsCapabilityFlows
 import io.github.eslamasabry.oc.feature.settings.ui.PermissionSettingsScreen
 import io.github.eslamasabry.oc.feature.settings.ui.ProviderAdvancedScreen
@@ -53,6 +61,26 @@ public class SettingsEntries(private val host: SettingsHost) : EntryInstaller {
             val vm = metroViewModel<BackupShelfViewModel>()
             val state by vm.state.collectAsStateWithLifecycle()
             BackupShelfScreen(state, vm, onBack = vm::back)
+        }
+        entry<SettingsRoute.Shizuku> {
+            val vm = metroViewModel<ShizukuViewModel>()
+            val state by vm.state.collectAsStateWithLifecycle()
+            ShizukuScreen(state, vm)
+        }
+        entry<SettingsRoute.InternalStorage> {
+            val vm = metroViewModel<InternalStorageViewModel>()
+            val state by vm.state.collectAsStateWithLifecycle()
+            InternalStorageScreen(state, vm, onBack = vm::back)
+        }
+        entry<SettingsRoute.AppTheme> {
+            val vm = metroViewModel<AppThemeViewModel>()
+            val state by vm.state.collectAsStateWithLifecycle()
+            AppThemeScreen(state, vm, onBack = vm::back)
+        }
+        entry<SettingsRoute.AppFonts> {
+            val vm = metroViewModel<AppFontsViewModel>()
+            val state by vm.state.collectAsStateWithLifecycle()
+            AppFontsScreen(state, vm, onBack = vm::back)
         }
         entry<SettingsRoute.ProviderAdvanced> { route ->
             val vm =

@@ -1,5 +1,7 @@
 package io.github.eslamasabry.oc.ui.design.effects
 
+import io.github.eslamasabry.oc.ui.design.color.AppTheme
+import io.github.eslamasabry.oc.ui.design.color.AppThemeBrightness
 import io.github.eslamasabry.oc.ui.design.color.PackId
 import io.github.eslamasabry.oc.ui.design.motion.MotionLevel
 import io.github.eslamasabry.oc.ui.design.style.FineTuneChoice
@@ -67,9 +69,22 @@ public data class KitAppearance(
     val glassTuning: GlassTuning? = null,
     /** `oc.waitMarks`: the waiting marks in the theme's meaning colours; false draws them in the ink of their words. */
     val colourWaitMarks: Boolean = false,
+    /**
+     * Phase 3.3: when set, the Lucent or Claude application theme owns colours, brightness, text size, motion and
+     * haptics. Appearance's colour pack, accent, live background and custom fonts stay stored but paused.
+     */
+    val applicationTheme: AppTheme? = null,
+    val applicationThemeBrightness: AppThemeBrightness = AppThemeBrightness.System,
+    val applicationThemeTextSize: AppTextSize = AppTextSize.Normal,
+    val applicationThemeMotion: MotionLevel = MotionLevel.Calm,
+    val applicationThemeHaptics: Boolean = true,
 ) {
+    /** True while an application theme is active (Appearance is paused). */
+    public val applicationThemeActive: Boolean
+        get() = applicationTheme != null
+
     public val saver: Boolean
-        get() = mode == AppearanceMode.Saver
+        get() = mode == AppearanceMode.Saver && !applicationThemeActive
 
     /** Flutter KitEffects.withSurfaceStyle resets the person's Fine-tune choices. */
     public fun withSurfaceStyle(style: Style): KitAppearance = copy(style = style, fineTune = FineTuneChoice.None)

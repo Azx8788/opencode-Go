@@ -22,6 +22,7 @@ import io.github.eslamasabry.oc.engine.settings.walkthrough.AppearanceQuestion
 import io.github.eslamasabry.oc.feature.settings.presentation.AppearanceUi
 import io.github.eslamasabry.oc.feature.settings.presentation.LiveStrength
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsActions
+import io.github.eslamasabry.oc.feature.settings.presentation.SettingsOutside
 import io.github.eslamasabry.oc.feature.settings.presentation.SurfaceStyle
 import io.github.eslamasabry.oc.ui.design.color.Accents
 import io.github.eslamasabry.oc.ui.design.color.Packs
@@ -126,7 +127,32 @@ internal fun ColumnScope.AppearanceBody(ui: AppearanceUi, actions: SettingsActio
                 AppearanceControls(ui, actions, question, onePage = true, top = if (index == 0) Space.S4.dp else Space.S6.dp)
             }
     }
-    val guide = ui.guide ?: return
+    val guide = ui.guide
+    KitRowGroup {
+        KitRow(
+            title = stringResource(Res.string.appThemeEntry),
+            supporting =
+                ui.applicationTheme?.let { theme ->
+                    stringResource(
+                        if (theme == io.github.eslamasabry.oc.ui.design.color.AppTheme.Lucent)
+                            Res.string.appThemeLucent
+                        else Res.string.appThemeClaude
+                    )
+                },
+            trailing = KitRowTrailing.Chevron,
+            modifier = Modifier.testTag("appearance-app-theme"),
+            onClick = { actions.onOutside(SettingsOutside.AppTheme) },
+        )
+        KitRow(
+            title = stringResource(Res.string.appFontsEntry),
+            supporting =
+                if (ui.applicationTheme != null) stringResource(Res.string.appThemePaused) else null,
+            trailing = KitRowTrailing.Chevron,
+            modifier = Modifier.testTag("appearance-app-fonts"),
+            onClick = { actions.onOutside(SettingsOutside.AppFonts) },
+        )
+    }
+    if (guide == null) return
     // A row, not a tertiary button: that drew as a bare heading with nothing to tell it is tappable.
     KitRowGroup {
         KitRow(

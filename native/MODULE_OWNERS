@@ -119,3 +119,7 @@
 :protocol:overseer	S	backend-owner	overseer-pair
 :android:claude-gateway	S	claude-gateway-owner	phase-2
 :android:backup	S	backup-owner	phase-2
+:android:storage	S	storage-owner	phase-3
+:android:diagnostics	S	diagnostics-owner	phase-3
+:android:fonts	S	fonts-owner	phase-3
+:android:shizuku	S	shizuku-owner	phase-3

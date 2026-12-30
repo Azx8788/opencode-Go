@@ -388,6 +388,10 @@ dependencies {
             ":feature:team",
             ":android:claude-gateway", // Phase 2.2: loopback Claude Code OpenAI <-> Anthropic bridge
             ":android:backup", // v2 whole-device backup archive format and restore engine
+            ":android:storage", // Phase 3.4: SAF DocumentsProvider for the app's private files
+            ":android:diagnostics", // Phase 3.5: private daily log file and public mirror
+            ":android:fonts", // Phase 3.2: imported font file storage and validation
+            ":android:shizuku",
         )
         .forEach { implementation(project(it)) }
     implementation(platform(libs.firebase.bom))
@@ -396,6 +400,7 @@ dependencies {
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.perf)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.compose.runtime)
     implementation(libs.compose.ui)
     // getString outside composition: LinuxWiring's job notice words, SettingsWiring's

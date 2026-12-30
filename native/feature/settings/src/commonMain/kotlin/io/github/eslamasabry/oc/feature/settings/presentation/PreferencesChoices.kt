@@ -5,6 +5,10 @@ import io.github.eslamasabry.oc.core.common.Outcome
 import io.github.eslamasabry.oc.core.common.failed
 import io.github.eslamasabry.oc.core.common.map
 import io.github.eslamasabry.oc.engine.settings.prefs.AppearanceChoice
+import io.github.eslamasabry.oc.engine.settings.prefs.ApplicationThemeBrightness as StoredThemeBrightness
+import io.github.eslamasabry.oc.engine.settings.prefs.ApplicationThemeChoice as StoredTheme
+import io.github.eslamasabry.oc.engine.settings.prefs.ApplicationThemeSettings
+import io.github.eslamasabry.oc.engine.settings.prefs.ApplicationVisualMode
 import io.github.eslamasabry.oc.engine.settings.prefs.DevicePreferences
 import io.github.eslamasabry.oc.engine.settings.prefs.Effects
 import io.github.eslamasabry.oc.engine.settings.prefs.LiveIntensity as StoredIntensity
@@ -16,6 +20,8 @@ import io.github.eslamasabry.oc.engine.settings.prefs.SurfaceStyle as StoredStyl
 import io.github.eslamasabry.oc.engine.settings.prefs.TextSize
 import io.github.eslamasabry.oc.engine.settings.prefs.WaitMarksChoice
 import io.github.eslamasabry.oc.engine.settings.prefs.ThemePack
+import io.github.eslamasabry.oc.ui.design.color.AppTheme
+import io.github.eslamasabry.oc.ui.design.color.AppThemeBrightness
 import io.github.eslamasabry.oc.ui.design.color.PackId
 import io.github.eslamasabry.oc.ui.design.effects.AppearanceMode
 import io.github.eslamasabry.oc.ui.design.effects.FrostStrength as KitFrost
@@ -88,6 +94,14 @@ public object PreferenceMapping {
             liveStrength = strength(p.effects.liveIntensity),
             glassLook = KitLook.entries.first { it.name == p.glassLook.name },
             waitMarksColour = p.waitMarks == WaitMarksChoice.Colour,
+            appFonts = p.appFonts,
+            applicationThemeMode =
+                if (p.applicationTheme.enabled) ApplicationThemeMode.Theme else ApplicationThemeMode.Appearance,
+            applicationTheme = appTheme(p.applicationTheme.theme),
+            applicationThemeBrightness = appThemeBrightness(p.applicationTheme.brightness),
+            applicationThemeTextSize = textSize(p.applicationTheme.textSize),
+            applicationThemeMotion = motion(p.applicationTheme.motion),
+            applicationThemeHaptics = p.applicationTheme.haptics,
         )
 
     /**
@@ -154,6 +168,23 @@ public object PreferenceMapping {
                 )
             is PersonalChange.Language ->
                 PreferenceChange.Locale(LocaleChoice.of(change.language.tag) ?: LocaleChoice.System)
+            is PersonalChange.ApplicationTheme ->
+                PreferenceChange.ApplicationTheme(
+                    ApplicationThemeSettings(
+                        mode =
+                            if (change.mode == ApplicationThemeMode.Theme) ApplicationVisualMode.ApplicationTheme
+                            else ApplicationVisualMode.Appearance,
+                        theme = if (change.theme == AppTheme.Lucent) StoredTheme.Lucent else StoredTheme.Claude,
+                        brightness = storedThemeBrightness(change.brightness),
+                        textSize =
+                            TextSize.entries.firstOrNull { it.wire == change.textSize.storageName }
+                                ?: TextSize.Normal,
+                        motion =
+                            StoredMotion.entries.firstOrNull { it.name == change.motion.name }
+                                ?: StoredMotion.Calm,
+                        haptics = change.haptics,
+                    )
+                )
         }
 
     /**
@@ -187,6 +218,11 @@ public object PreferenceMapping {
             // The Glass lab's numbers, only while its "Use in the whole app" switch is on (preview builds).
             glassTuning = p.glassTuning?.let { io.github.eslamasabry.oc.ui.design.effects.GlassTuning.decode(it) }?.takeIf { it.inApp },
             colourWaitMarks = p.waitMarks == WaitMarksChoice.Colour,
+            applicationTheme = if (p.applicationTheme.enabled) appTheme(p.applicationTheme.theme) else null,
+            applicationThemeBrightness = appThemeBrightness(p.applicationTheme.brightness),
+            applicationThemeTextSize = textSize(p.applicationTheme.textSize),
+            applicationThemeMotion = motion(p.applicationTheme.motion),
+            applicationThemeHaptics = p.applicationTheme.haptics,
         )
 
     /**
@@ -219,6 +255,23 @@ public object PreferenceMapping {
 
     private fun mode(choice: AppearanceChoice): AppearanceMode =
         AppearanceMode.entries.first { it.name == choice.name }
+
+    private fun appTheme(choice: StoredTheme): AppTheme =
+        if (choice == StoredTheme.Lucent) AppTheme.Lucent else AppTheme.Claude
+
+    private fun appThemeBrightness(choice: StoredThemeBrightness): AppThemeBrightness =
+        when (choice) {
+            StoredThemeBrightness.System -> AppThemeBrightness.System
+            StoredThemeBrightness.Light -> AppThemeBrightness.Light
+            StoredThemeBrightness.Dark -> AppThemeBrightness.Dark
+        }
+
+    private fun storedThemeBrightness(choice: AppThemeBrightness): StoredThemeBrightness =
+        when (choice) {
+            AppThemeBrightness.System -> StoredThemeBrightness.System
+            AppThemeBrightness.Light -> StoredThemeBrightness.Light
+            AppThemeBrightness.Dark -> StoredThemeBrightness.Dark
+        }
 
     private fun pack(pack: ThemePack): PackId =
         PackId.entries.firstOrNull { it.storageName == pack.wire } ?: PackId.Opencode

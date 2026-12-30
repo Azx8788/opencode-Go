@@ -1,5 +1,8 @@
 package io.github.eslamasabry.oc.feature.settings.presentation
 
+import io.github.eslamasabry.oc.engine.settings.prefs.AppFontsState
+import io.github.eslamasabry.oc.ui.design.color.AppTheme
+import io.github.eslamasabry.oc.ui.design.color.AppThemeBrightness
 import io.github.eslamasabry.oc.ui.design.color.PackId
 import io.github.eslamasabry.oc.ui.design.effects.AppearanceMode
 import io.github.eslamasabry.oc.ui.design.style.GlassLookId
@@ -21,6 +24,9 @@ public enum class LiveStrength(public val strength: Float) {
     Normal(1f), // FG: lib/state/effects.dart:46
     Bold(1.6f), // FG: lib/state/effects.dart:47
 }
+
+/** Phase 3.3: who owns the visuals: Appearance (packs, styles, fonts) or the chosen application theme. */
+public enum class ApplicationThemeMode { Appearance, Theme }
 
 /**
  * The personal choices these pages show (the `Device`-owned slice of `:engine:settings` `DevicePreferences`).
@@ -54,6 +60,15 @@ public data class PersonalPrefs(
     val glassLook: GlassLookId = GlassLookId.Glossy,
     /** The waiting marks in Colour (`oc.waitMarks`); false = Ink, the default. */
     val waitMarksColour: Boolean = false,
+    /** Phase 3.3: the application theme owner and its independent comfort controls. */
+    val applicationThemeMode: ApplicationThemeMode = ApplicationThemeMode.Appearance,
+    val applicationTheme: AppTheme = AppTheme.Claude,
+    val applicationThemeBrightness: AppThemeBrightness = AppThemeBrightness.Light,
+    val applicationThemeTextSize: AppTextSize = AppTextSize.Normal,
+    val applicationThemeMotion: MotionLevel = MotionLevel.Calm,
+    val applicationThemeHaptics: Boolean = true,
+    /** Phase 3.2: the imported font library and the app/chat selections. */
+    val appFonts: AppFontsState = AppFontsState(),
 ) {
     public val saver: Boolean get() = mode == AppearanceMode.Saver
 }
@@ -97,6 +112,16 @@ public sealed interface PersonalChange {
 
     /** Background › How strong? */
     public data class LiveIntensity(val strength: LiveStrength) : PersonalChange
+
+    /** Phase 3.3: one atomic write of the application theme record. */
+    public data class ApplicationTheme(
+        val mode: ApplicationThemeMode,
+        val theme: io.github.eslamasabry.oc.ui.design.color.AppTheme,
+        val brightness: AppThemeBrightness,
+        val textSize: AppTextSize,
+        val motion: MotionLevel,
+        val haptics: Boolean,
+    ) : PersonalChange
 }
 
 /**

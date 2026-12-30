@@ -13,6 +13,7 @@ import io.github.eslamasabry.oc.core.domain.capabilities.PlatformCapabilities
 import io.github.eslamasabry.oc.core.security.Redactor
 import io.github.eslamasabry.oc.engine.connection.ConnectionRegistry
 import io.github.eslamasabry.oc.ui.shell.ShellDependencies
+import io.github.eslamasabry.opencode_mobile.AppLogMirrorService
 
 /**
  * The final Android graph (plan 03 §13.2). Metro validates it at compile time: a missing binding
@@ -32,10 +33,18 @@ interface AndroidAppGraph : ViewModelGraph {
     val composerFiles: AndroidComposerFiles
     val androidSessionImportFiles: AndroidSessionImportFiles
     val androidBackupPort: AndroidBackupPort
+    val androidInternalStoragePort: AndroidInternalStoragePort
+    val androidAppFonts: AndroidAppFonts
+    val appLogMirror: AppLogMirrorService
     val connections: ConnectionRegistry
     val shell: ShellDependencies
 
     @Provides fun platformCapabilities(): PlatformCapabilities = PlatformCapabilities.android()
+
+    @Provides
+    @dev.zacsweers.metro.SingleIn(AppScope::class)
+    fun provideAppLogMirror(application: Application, clock: kotlin.time.Clock): AppLogMirrorService =
+        AppLogMirrorService.of(application, clock)
 
     @DependencyGraph.Factory
     fun interface Factory {

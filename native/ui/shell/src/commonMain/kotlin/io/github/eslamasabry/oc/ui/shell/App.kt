@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -67,6 +68,8 @@ public fun App(
     viewModels: MetroViewModelFactory,
     appearance: KitAppearance = KitAppearance.Default,
     localeTag: String? = null,
+    appFontFamily: FontFamily? = null,
+    chatFontFamily: FontFamily? = null,
     windowContent: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     CompositionLocalProvider(
@@ -74,11 +77,16 @@ public fun App(
         LocalMetroViewModelFactory provides viewModels,
     ) {
         if (localeTag == null) {
-            KitTheme(appearance = appearance) {
+            KitTheme(appearance = appearance, appFontFamily = appFontFamily, chatFontFamily = chatFontFamily) {
                 windowContent { NavShell(start = ChatsRoute.Home, deps = deps) }
             }
         } else {
-            KitTheme(appearance = appearance, localeTag = localeTag) {
+            KitTheme(
+                appearance = appearance,
+                localeTag = localeTag,
+                appFontFamily = appFontFamily,
+                chatFontFamily = chatFontFamily,
+            ) {
                 windowContent { NavShell(start = ChatsRoute.Home, deps = deps) }
             }
         }

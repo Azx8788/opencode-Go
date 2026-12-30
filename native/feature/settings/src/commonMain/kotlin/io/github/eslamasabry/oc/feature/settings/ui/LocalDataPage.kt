@@ -72,6 +72,16 @@ internal fun ColumnScope.LocalDataBody(ui: LocalDataUi, actions: SettingsActions
             trailing = KitRowTrailing.Chevron,
             onClick = { actions.onOutside(SettingsOutside.Backup) },
         )
+        KitRow(
+            title = stringResource(Res.string.internalStorageTitle),
+            trailing = KitRowTrailing.Chevron,
+            onClick = { actions.onOutside(SettingsOutside.InternalStorage) },
+        )
+        KitRow(
+            title = stringResource(Res.string.shizukuTitle),
+            trailing = KitRowTrailing.Chevron,
+            onClick = { actions.onOutside(SettingsOutside.Shizuku) },
+        )
     }
     Spacer(Modifier.height(Space.S6.dp))
     val facts = ui.facts

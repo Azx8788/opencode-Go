@@ -702,7 +702,7 @@ public fun KitSelectableText(
 ) {
     val style =
         LocalKitTypography.current
-            .style(TypeRole.Body)
+            .chatStyle(TypeRole.Body)
             .copy(
                 color = LocalKitColors.current.text1,
                 textDirection = TextDirection.Content,
@@ -1385,7 +1385,7 @@ public const val STREAM_CARET_TAG: String = "kit-stream-caret"
 @Composable
 private fun readingStyle(role: TypeRole): TextStyle =
     LocalKitTypography.current
-        .style(if (role == TypeRole.Body) LocalMdRole.current else role)
+        .chatStyle(if (role == TypeRole.Body) LocalMdRole.current else role)
         .copy(
             color = LocalMdTone.current ?: LocalKitColors.current.text1,
             textDirection = TextDirection.Content, // prose follows its own direction (R15)

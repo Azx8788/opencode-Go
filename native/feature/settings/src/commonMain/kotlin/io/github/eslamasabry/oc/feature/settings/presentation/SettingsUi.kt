@@ -4,6 +4,7 @@ import io.github.eslamasabry.oc.engine.analytics.WhatWeCollect
 import io.github.eslamasabry.oc.engine.settings.walkthrough.AppearanceGuideRecord
 import io.github.eslamasabry.oc.engine.settings.walkthrough.AppearanceQuestion
 import io.github.eslamasabry.oc.engine.settings.walkthrough.WhatsNewChange
+import io.github.eslamasabry.oc.ui.design.color.AppTheme
 import io.github.eslamasabry.oc.ui.design.color.PackId
 import io.github.eslamasabry.oc.ui.design.effects.AppearanceMode
 import io.github.eslamasabry.oc.ui.design.effects.EdgeHold
@@ -60,6 +61,10 @@ public data class SettingsUi(
     val firstGroup: GroupUi? = null,
     /** Settings › Appearance › Glass lab; null where the build has no lab. */
     val glassLab: GlassLabUi? = null,
+    /** Phase 3.3: the active application theme (null while Appearance owns the visuals). */
+    val applicationTheme: AppTheme? = null,
+    /** Phase 3.5: log file paths and the All files access state; null where the host has no log mirror. */
+    val logMirror: AppLogMirrorFacts? = null,
 ) {
     val page: SettingsPage
         get() = stack.last()
@@ -134,6 +139,8 @@ public data class AppearanceUi(
     val guide: AppearanceGuideRecord? = null,
     val question: AppearanceQuestion? = null,
     val questions: List<AppearanceQuestion> = emptyList(),
+    /** Phase 3.3: the application theme that owns the visuals, or null while Appearance does. */
+    val applicationTheme: io.github.eslamasabry.oc.ui.design.color.AppTheme? = null,
 )
 
 public sealed interface SpeechModel {

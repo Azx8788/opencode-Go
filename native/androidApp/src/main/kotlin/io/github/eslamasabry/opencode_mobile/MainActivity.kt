@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.eslamasabry.oc.ui.kit.content.terminal.AndroidKitTerminalSlot
 import io.github.eslamasabry.oc.ui.kit.content.terminal.LocalKitTerminalSlot
 import io.github.eslamasabry.oc.ui.kit.content.terminal.LocalTerminalLinkHost
@@ -69,6 +70,8 @@ class MainActivity : ComponentActivity() {
         graph.androidSessionImportFiles.attach(this)
         graph.projectExport.attach(this)
         graph.androidBackupPort.attach(this)
+        graph.androidInternalStoragePort.attach(this)
+        graph.androidAppFonts.attach(this)
         // The once-only Termux notice joins the app notice slot (idempotent).
         (graph as AppNoticesAccessors).appNotices.follow(graph.termuxRetired.notice)
         // DecorView's DecorContext need not wrap this Activity; pass the actual window for
@@ -81,6 +84,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             graph.kitChatEnvironment.Provide {
                 val appearance by settings.appPreferences.appearance.collectAsState()
+                val appFontFamily by graph.androidAppFonts.appFontFamily.collectAsStateWithLifecycle()
+                val chatFontFamily by graph.androidAppFonts.chatFontFamily.collectAsStateWithLifecycle()
                 // Nothing is drawn until the stored appearance is known (a few frames on the window's own background),
                 // so the first frame is already in the person's theme.
                 val appearanceKnown by settings.appPreferences.warmed.collectAsState()
@@ -103,6 +108,8 @@ class MainActivity : ComponentActivity() {
                             graph.metroViewModelFactory,
                             appearance,
                             AppLocale.applied,
+                            appFontFamily = appFontFamily,
+                            chatFontFamily = chatFontFamily,
                             windowContent = { shell ->
                                 UpdateNoticeHost((graph as UpdateNoticeAccessors).updateNotices) {
                                     IncomingShareHost(platformHub.incomingShare, shell)
@@ -170,6 +177,9 @@ class MainActivity : ComponentActivity() {
         // phone's mode turned the status-bar icons dark over the app's dark page after every return.
         appGraph.projectExport.activate(this)
         appGraph.androidBackupPort.activate(this)
+        appGraph.androidInternalStoragePort.activate(this)
+        appGraph.androidAppFonts.activate(this)
+        appGraph.appLogMirror.refresh()
         platformHub.onResumed(this)
         // The person is in the app: a notification's "couldn't stop it" words have been seen.
         attentionRuntime.onAppOpened()
@@ -178,6 +188,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         appGraph.projectExport.detach(this)
         appGraph.androidBackupPort.detach(this)
+        appGraph.androidInternalStoragePort.detach(this)
+        appGraph.androidAppFonts.detach(this)
         shellReady = false
         appGraph.composerFiles.detach(this)
         appGraph.androidSessionImportFiles.detach(this)

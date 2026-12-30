@@ -148,6 +148,10 @@ public data class DevicePreferences(
     val reasoningExpanded: Boolean = false,
     val timestampsVisible: Boolean = false,
     val waitMarks: WaitMarksChoice = WaitMarksChoice.Ink,
+    /** Phase 3.3: the Lucent/Claude application theme record (`oc.applicationTheme`). */
+    val applicationTheme: ApplicationThemeSettings = ApplicationThemeSettings.Defaults,
+    /** Phase 3.2: the app font library and selection (`oc.appFonts`). */
+    val appFonts: AppFontsState = AppFontsState(),
 ) {
     public val saver: Boolean get() = appearance == AppearanceChoice.Saver
 
@@ -186,6 +190,12 @@ public sealed interface PreferenceChange {
 
     /** The waiting marks' colouring; Ink removes the key. */
     public data class WaitMarks(val value: WaitMarksChoice) : PreferenceChange
+
+    /** Phase 3.3: the application theme record; the default record removes the key. */
+    public data class ApplicationTheme(val value: ApplicationThemeSettings) : PreferenceChange
+
+    /** Phase 3.2: the app font library and selection. */
+    public data class AppFonts(val value: AppFontsState) : PreferenceChange
 
     /** Writes only the fields that differ; a style change resets the knobs (plan 06 §5.2). */
     public data class SetEffects(val value: Effects) : PreferenceChange

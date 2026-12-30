@@ -66,17 +66,17 @@ class DriftTest {
     }
 
     @Test
-    fun `native-only copy is allowed, but must still be consistent`() {
+    fun `B-L10N-010 native copy requires English and Chinese even when other translations exist`() {
         val out = written()
         val en = out.resolve("composeResources/values/strings_chat.xml")
-        val ar = out.resolve("composeResources/values-ar/strings_chat.xml")
+        val zh = out.resolve("composeResources/values-zh/strings_chat.xml")
         edit(en, "</resources>", "    <string name=\"chats_title\">Conversations</string>\n</resources>")
-        edit(ar, "</resources>", "    <string name=\"chats_title\">المحادثات</string>\n</resources>")
+        edit(zh, "</resources>", "    <string name=\"chats_title\">对话</string>\n</resources>")
         assertEquals(emptyList(), check(out))
-        edit(ar, "name=\"chats_title\"", "name=\"chats_titel\"")
+        edit(zh, "name=\"chats_title\"", "name=\"chats_titel\"")
         val f = check(out)
-        assertTrue(f.any { it.kind == Drift.Kind.ORPHAN && it.locale == "ar" && it.name == "chats_titel" }, f.toString())
-        assertTrue(f.any { it.kind == Drift.Kind.AR_MISSING && it.name == "chats_title" }, f.toString())
+        assertTrue(f.any { it.kind == Drift.Kind.ORPHAN && it.locale == "zh" && it.name == "chats_titel" }, f.toString())
+        assertTrue(f.any { it.kind == Drift.Kind.ZH_MISSING && it.locale == "zh" && it.name == "chats_title" }, f.toString())
     }
 
     @Test

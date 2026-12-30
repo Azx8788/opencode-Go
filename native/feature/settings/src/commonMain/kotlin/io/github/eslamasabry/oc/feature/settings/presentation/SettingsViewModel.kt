@@ -87,6 +87,10 @@ public interface SettingsHost {
     /** Appearance › Glass lab's numbers; null where the build offers no lab (only preview builds do). */
     public val glassLab: GlassLabSetting?
         get() = null
+
+    /** Phase 3.5: log file paths and the All files access entry on Report a problem. */
+    public val appLogMirror: AppLogMirrorSetting?
+        get() = null
 }
 
 /**
@@ -123,6 +127,7 @@ public class SettingsViewModel(host: SettingsHost, private val nav: AppNavigator
             problemReport = host.problemReport,
             edgeDock = host.edgeDock,
             glassLabPort = host.glassLab,
+            appLogMirror = host.appLogMirror,
         )
 
     public val state: StateFlow<SettingsUi> = presenter.state

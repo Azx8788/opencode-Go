@@ -2,6 +2,7 @@ package io.github.eslamasabry.opencode_mobile.graph
 
 import io.github.eslamasabry.oc.ui.kit.foundation.KitAndroidClipboard
 import io.github.eslamasabry.oc.ui.kit.foundation.KitClipboardMode
+import io.github.eslamasabry.opencode_mobile.AppLogMirrorService
 import io.github.eslamasabry.opencode_mobile.telemetry.Telemetry
 import android.app.Application
 import android.app.Notification
@@ -246,6 +247,7 @@ class AndroidSettingsHost(
     private val kept: io.github.eslamasabry.oc.feature.diagnostics.presentation.KeptDiagnosticsHost,
     // Settings › Conversations › Other conversations: Rings / Edge light / Hidden (device-wide).
     private val dock: AppEdgeDock,
+    private val appLogMirrorService: AppLogMirrorService,
 ) : SettingsHost {
     private val scope = CoroutineScope(appScope.coroutineContext)
 
@@ -277,6 +279,46 @@ class AndroidSettingsHost(
 
                 override val build: String = "${buildInfo.versionName} (${buildInfo.versionCode})"
             }
+
+    override val appLogMirror: io.github.eslamasabry.oc.feature.settings.presentation.AppLogMirrorSetting =
+        object : io.github.eslamasabry.oc.feature.settings.presentation.AppLogMirrorSetting {
+            override val facts: StateFlow<io.github.eslamasabry.oc.feature.settings.presentation.AppLogMirrorFacts> =
+                appLogMirrorService.status
+                    .map { status ->
+                        io.github.eslamasabry.oc.feature.settings.presentation.AppLogMirrorFacts(
+                            privatePath = status.privatePath,
+                            publicPath = status.publicPath,
+                            publicEnabled = status.publicEnabled,
+                            allFilesGranted = status.allFilesGranted,
+                        )
+                    }
+                    .stateIn(
+                        scope,
+                        SharingStarted.Eagerly,
+                        appLogMirrorService.currentStatus().let { status ->
+                            io.github.eslamasabry.oc.feature.settings.presentation.AppLogMirrorFacts(
+                                privatePath = status.privatePath,
+                                publicPath = status.publicPath,
+                                publicEnabled = status.publicEnabled,
+                                allFilesGranted = status.allFilesGranted,
+                            )
+                        },
+                    )
+
+            override fun refresh() {
+                appLogMirrorService.refresh()
+            }
+
+            override suspend fun requestAllFilesAccess(): Outcome<Unit> =
+                withContext(dispatchers.main) {
+                    attempt({ Failure.Device() }) {
+                        application.startActivity(
+                            io.github.eslamasabry.oc.android.diagnostics.AllFilesAccess.settingsIntent(application)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+        }
 
     /** Rows whose page or engine is not in this build are absent (02 §3.7), never dead. */
     private val shipped = settingsShippedPlatform(platform, voiceSettings.offered)
@@ -466,6 +508,10 @@ class AndroidSettingsHost(
             SettingsOutside.ThisPhone -> nav.open(thisPhoneRoute(phoneSetUp()))
             SettingsOutside.AppStorage -> nav.open(PhoneRoute.ManageSpace)
             SettingsOutside.Backup -> nav.open(SettingsRoute.Backup)
+            SettingsOutside.InternalStorage -> nav.open(SettingsRoute.InternalStorage)
+            SettingsOutside.Shizuku -> nav.open(SettingsRoute.Shizuku)
+            SettingsOutside.AppTheme -> nav.open(SettingsRoute.AppTheme)
+            SettingsOutside.AppFonts -> nav.open(SettingsRoute.AppFonts)
             // One saved server (several go through Settings' By server page): its own page.
             SettingsOutside.DefaultShell,
             SettingsOutside.Permissions -> {
@@ -756,6 +802,10 @@ internal val SETTINGS_OPENS: Set<SettingsOutside> =
         SettingsOutside.ThisPhone,
         SettingsOutside.AppStorage,
         SettingsOutside.Backup,
+        SettingsOutside.InternalStorage,
+        SettingsOutside.Shizuku,
+        SettingsOutside.AppTheme,
+        SettingsOutside.AppFonts,
         SettingsOutside.Usage,
         SettingsOutside.UsageAlerts,
         SettingsOutside.Agents,

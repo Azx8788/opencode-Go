@@ -72,6 +72,15 @@ class FakeChoices(initial: PersonalPrefs = PersonalPrefs()) : PersonalChoices {
                 is PersonalChange.LiveLook ->
                     v.copy(liveBackground = change.id != null, liveStyle = change.id ?: v.liveStyle)
                 is PersonalChange.LiveIntensity -> v.copy(liveStrength = change.strength)
+                is PersonalChange.ApplicationTheme ->
+                    v.copy(
+                        applicationThemeMode = change.mode,
+                        applicationTheme = change.theme,
+                        applicationThemeBrightness = change.brightness,
+                        applicationThemeTextSize = change.textSize,
+                        applicationThemeMotion = change.motion,
+                        applicationThemeHaptics = change.haptics,
+                    )
             }
         return Outcome.Ok(flow.value)
     }

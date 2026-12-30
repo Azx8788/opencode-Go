@@ -96,6 +96,13 @@ public enum class SettingsOutside {
     AppStorage,
     /** Phase 2.3: whole-device backup v2 export and import. */
     Backup,
+    /** Phase 3.4: system file picker access to the app's private storage. */
+    InternalStorage,
+    Shizuku,
+    /** Phase 3.3: Lucent/Claude application theme. */
+    AppTheme,
+    /** Phase 3.2: app font library and chat font selection. */
+    AppFonts,
     ModelAndMode,
     Providers,
     ProviderAdvanced,

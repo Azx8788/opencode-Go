@@ -20,7 +20,7 @@ import kotlin.io.path.readText
  * - **The XML on its own:** no name twice in a folder; every name in a translation exists in `values/`; a
  *   translation uses only argument indices (and the same `d`/`s`) its key has; every plural has exactly its
  *   language's categories (Arabic all six); every `__eqN` exists wherever its key does; no raw invisible
- *   characters; copy added after the conversion has an Arabic value.
+ *   characters; native additions have both an English source and a Simplified Chinese translation.
  * - **Android res:** the generated `strings_os.xml` copies say exactly what the CMP `strings_os.xml` says.
  *
  * Copy added in `:ui:words` after the conversion (names no source produces) is allowed.
@@ -39,7 +39,7 @@ object Drift {
         CATEGORIES("a plural does not have exactly its language's categories"),
         EXACT("an __eqN string is missing where its key exists"),
         INVISIBLE("a raw invisible or bidi character (write it as \\uXXXX)"),
-        AR_MISSING("copy added after the conversion has no Arabic value"),
+        ZH_MISSING("copy added after the conversion has no Simplified Chinese value"),
         ANDROID_RES("the Android res strings_os differs from the CMP strings_os"),
     }
 
@@ -209,8 +209,10 @@ object Drift {
                 if (base in values && name !in values) f(Kind.EXACT, locale, name, "has $base")
             }
         }
-        val ar = xml["ar"]
-        if (ar != null) for (name in en.keys) if (!claimed(name) && name !in ar) f(Kind.AR_MISSING, "ar", name, en.getValue(name).file)
+        val zh = xml["zh"].orEmpty()
+        for ((name, value) in en) {
+            if (!claimed(name) && name !in zh) f(Kind.ZH_MISSING, "zh", name, value.file)
+        }
 
         // 5. Android res copies of strings_os.
         val out = inputs.androidResOut

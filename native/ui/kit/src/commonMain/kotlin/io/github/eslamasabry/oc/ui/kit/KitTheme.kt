@@ -22,7 +22,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
+import io.github.eslamasabry.oc.ui.design.color.AppThemes
 import io.github.eslamasabry.oc.ui.design.color.PackId
 import io.github.eslamasabry.oc.ui.design.color.ThemeResolver
 import io.github.eslamasabry.oc.ui.design.effects.AppearanceMode
@@ -84,15 +86,41 @@ public fun KitTheme(
     platform: KitPlatform = LocalKitPlatform.current,
     localeTag: String = defaultLocaleTag(),
     stillFrame: Boolean = false,
+    appFontFamily: FontFamily? = null,
+    chatFontFamily: FontFamily? = null,
     content: @Composable () -> Unit,
 ) {
     val signals = collectPlatformSignals(platform)
+    val appTheme = appearance.applicationTheme
     val dark =
-        when (appearance.mode) {
-            AppearanceMode.System -> isSystemInDarkTheme()
-            AppearanceMode.Light -> false
-            AppearanceMode.Dark,
-            AppearanceMode.Saver -> true
+        if (appTheme != null) {
+            when (appearance.applicationThemeBrightness) {
+                io.github.eslamasabry.oc.ui.design.color.AppThemeBrightness.System -> isSystemInDarkTheme()
+                io.github.eslamasabry.oc.ui.design.color.AppThemeBrightness.Light -> false
+                io.github.eslamasabry.oc.ui.design.color.AppThemeBrightness.Dark -> true
+            }
+        } else {
+            when (appearance.mode) {
+                AppearanceMode.System -> isSystemInDarkTheme()
+                AppearanceMode.Light -> false
+                AppearanceMode.Dark,
+                AppearanceMode.Saver -> true
+            }
+        }
+    // An application theme owns brightness, text size, motion and haptics; Appearance's colour pack, accent, live
+    // background and custom fonts stay stored but paused (Phase 3.3).
+    val effectiveAppearance =
+        if (appTheme != null) {
+            appearance.copy(
+                mode = if (dark) AppearanceMode.Dark else AppearanceMode.Light,
+                textSize = appearance.applicationThemeTextSize,
+                motion = appearance.applicationThemeMotion,
+                haptics = appearance.applicationThemeHaptics,
+                liveBackground = false,
+                liveHeldByStyle = false,
+            )
+        } else {
+            appearance
         }
     // Called once per composition of the theme, and only for Material You (plan 06 §5.5).
     val dynamic =
@@ -100,43 +128,45 @@ public fun KitTheme(
         else null
     // The style actually drawn: Solid under Saver and under platform high contrast unless the style keeps itself.
     val styleState =
-        remember(appearance.style, appearance.fineTune, appearance.density, appearance.saver, signals.highContrast) {
-            val style = StyleResolver.effectiveStyle(appearance.style, signals.highContrast, appearance.saver)
+        remember(effectiveAppearance.style, effectiveAppearance.fineTune, effectiveAppearance.density, effectiveAppearance.saver, signals.highContrast) {
+            val style = StyleResolver.effectiveStyle(effectiveAppearance.style, signals.highContrast, effectiveAppearance.saver)
             // The older `density` field is a Fine-tune Spacing choice too.
             val tune =
-                if (appearance.fineTune.density == null && appearance.density != Density.Comfortable) {
-                    appearance.fineTune.copy(density = appearance.density)
+                if (effectiveAppearance.fineTune.density == null && effectiveAppearance.density != Density.Comfortable) {
+                    effectiveAppearance.fineTune.copy(density = effectiveAppearance.density)
                 } else {
-                    appearance.fineTune
+                    effectiveAppearance.fineTune
                 }
             KitStyleState(
                 style,
                 StyleResolver.spec(style),
-                StyleResolver.knobsFor(appearance.style, tune, signals.highContrast, appearance.saver),
+                StyleResolver.knobsFor(effectiveAppearance.style, tune, signals.highContrast, effectiveAppearance.saver),
             )
         }
     // Parts that read `LocalKitAppearance.current.style` see the style actually drawn.
-    val effectiveAppearance = appearance.copy(style = styleState.style)
+    val themedAppearance = effectiveAppearance.copy(style = styleState.style)
     val roles =
-        remember(appearance.pack, appearance.accent, dark, appearance.saver, dynamic, styleState.style) {
+        remember(appTheme, dark, effectiveAppearance.pack, effectiveAppearance.accent, effectiveAppearance.saver, dynamic, styleState.style) {
+            val base =
+                if (appTheme != null) AppThemes.roles(appTheme, dark)
+                else ThemeResolver.roles(effectiveAppearance.pack, effectiveAppearance.accent, dark, effectiveAppearance.saver, dynamic)
             // The style's own role adjustment (Signal's signal-box palette among them; hook H6).
-            StyleResolver.adjust(
-                ThemeResolver.roles(appearance.pack, appearance.accent, dark, appearance.saver, dynamic),
-                styleState.style,
-            )
+            StyleResolver.adjust(base, styleState.style)
         }
     val targetColors = remember(roles) { roles.toKitColors() }
     val arabic = isArabic(localeTag)
-    val fonts = rememberKitFonts(arabic)
+    val activeAppFont = appFontFamily.takeUnless { appTheme != null }
+    val activeChatFont = chatFontFamily.takeUnless { appTheme != null }
+    val fonts = rememberKitFonts(arabic, activeAppFont)
     val iconFamilies = rememberKitIconFamilies()
-    val typography = remember(fonts, arabic) { KitTypography(fonts, arabic) }
+    val typography = remember(fonts, arabic, appTheme, activeChatFont) { KitTypography(fonts, arabic, appTheme, activeChatFont) }
     // Saver makes the effective knobs none (Dart KitEffects.underSaver).
     val tokens = Tokens.of(styleState.knobs.density)
     val level =
         resolveMotion(
             MotionSignals(signals.animatorScale, signals.powerSave, signals.severeHeat),
-            appearance.motion,
-            appearance.saver,
+            effectiveAppearance.motion,
+            effectiveAppearance.saver,
         )
     // P-029, M-019: a theme change fades the old screen's picture out over the new colours in 200 ms; the parts'
     // own moves keep running underneath.
@@ -152,7 +182,7 @@ public fun KitTheme(
     // settles after a theme switch's motion has finished ([rememberSettledScheme]), so its one full recomposition
     // never lands on a frame that moves.
     val scheme = rememberSettledScheme(roles, defers = level != MotionLevel.Off && !stillFrame)
-    val appDensity = rememberAppTextDensity(appearance.textSize)
+    val appDensity = rememberAppTextDensity(effectiveAppearance.textSize)
     val container = LocalWindowInfo.current.containerSize
     val window =
         remember(container, appDensity.density, signals.finePointer) {
@@ -174,7 +204,7 @@ public fun KitTheme(
         LocalKitPlatform provides platform,
         LocalKitSignals provides signals,
         LocalKitIconFamilies provides iconFamilies,
-        LocalKitAppearance provides effectiveAppearance,
+        LocalKitAppearance provides themedAppearance,
         // The person's Colours › Waiting marks choice, once for the whole app.
         io.github.eslamasabry.oc.ui.kit.wait.LocalKitWaitMode provides
             if (appearance.colourWaitMarks) io.github.eslamasabry.oc.ui.kit.wait.KitWaitMode.Colour

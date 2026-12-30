@@ -75,6 +75,8 @@ public class SettingsPresenter(
     private val edgeDock: EdgeDockSetting? = null,
     /** Appearance › Glass lab's numbers; null where the build offers no lab. */
     glassLabPort: GlassLabSetting? = null,
+    /** Phase 3.5: log files and the All files access entry on Report a problem. */
+    private val appLogMirror: AppLogMirrorSetting? = null,
 ) : SettingsActions {
     private val lab: GlassLabPresenter? = glassLabPort?.let { GlassLabPresenter(scope, it) }
     override val glassLab: GlassLabActions? get() = lab
@@ -178,6 +180,7 @@ public class SettingsPresenter(
                 build(l, f, p, e, guide)
             }
             .combine(lab?.state ?: flowOf(null)) { s, l -> s.copy(glassLab = l) }
+            .combine(appLogMirror?.facts ?: flowOf(null)) { s, log -> s.copy(logMirror = log) }
             .stateIn(
                 scope,
                 SharingStarted.Eagerly,
@@ -324,6 +327,8 @@ public class SettingsPresenter(
                     .copy(
                         guide = guide,
                         question = l.appearanceQuestion?.takeIf { it in appearanceQuestions(f) },
+                        applicationTheme =
+                            if (p.applicationThemeMode == ApplicationThemeMode.Theme) p.applicationTheme else null,
                     ),
             voice = e.voice,
             // Flutter shows "Usage alerts" on every phone that notifies; here the row exists
@@ -587,7 +592,10 @@ public class SettingsPresenter(
             if (it.stack.last() == page) it
             else it.copy(stack = (it.stack + page).toImmutableList())
         }
-        if (page == SettingsPage.ReportProblem) loadReport()
+        if (page == SettingsPage.ReportProblem) {
+            loadReport()
+            appLogMirror?.refresh()
+        }
         if (page == SettingsPage.About) loadReportCode()
         if (page == SettingsPage.Storage) onRefreshLocalModels()
         if (
@@ -1063,6 +1071,18 @@ public class SettingsPresenter(
         val port = problemReport ?: return
         port.clearTimings()
         local.update { it.copy(report = it.report?.copy(timingReport = port.timingReport())) }
+    }
+
+    override fun onRefreshLogMirror() {
+        appLogMirror?.refresh()
+    }
+
+    override fun onGrantAllFilesAccess() {
+        val port = appLogMirror ?: return
+        scope.launch {
+            port.requestAllFilesAccess()
+            port.refresh()
+        }
     }
 
     /** Reads the report's facts once per visit; a newer visit wins over a slower older one. */

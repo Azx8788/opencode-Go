@@ -502,4 +502,12 @@
     <string name="serverDetailsAccessDenied">服务器拒绝了访问。请检查哪个账号可以使用此服务器。</string>
     <string name="serverDetailsFixSignIn">修复登录</string>
     <string name="serverDetailsLastAttempt">上次连接尝试：%1$s</string>
+    <string name="linkEndStreamClosed">服务器已断开实时连接。应用会自动重新连接。</string>
+    <string name="linkEndStreamSilent">服务器已连续 %1$s 秒没有发送数据，应用已重新连接。</string>
+    <string name="linkEndCheckRefused">服务器无法响应状态检查。</string>
+    <string name="linkEndCheckSilent">服务器未在 %1$s 秒内响应状态检查。</string>
+    <string name="linkEndCheckReconnected">状态检查在 %1$s 秒后失败，应用已重新连接。</string>
+    <string name="linkEndHistoryRefused">服务器无法发送此对话的消息。</string>
+    <string name="linkEndHistorySilent">服务器未在 %1$s 秒内发送此对话的消息。</string>
+    <string name="linkEndAt">发生时间：%1$s。</string>
 </resources>

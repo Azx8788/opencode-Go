@@ -36,6 +36,15 @@ public object DevicePreferenceKeys {
 
     /** The waiting marks' colouring (2026-11-18): `ink` (default, never stored) or `colour`. One per install. */
     public const val WAIT_MARKS: String = "oc.waitMarks"
+
+    /** Phase 3.3: the Lucent/Claude application theme record (`ApplicationThemeSettings.encode`). One per install. */
+    public const val APPLICATION_THEME: String = "oc.applicationTheme"
+
+    /** Phase 3.2: the app font library and selection (`AppFontsState.encode`). One per install. */
+    public const val APP_FONTS: String = "oc.appFonts"
+
+    /** Phase 3.2: the legacy single chat font record, read only when `oc.appFonts` is absent. */
+    public const val CHAT_FONT: String = "oc.chatFont"
     public const val REASONING: String = "oc.transcript.reasoningExpanded"
     public const val TIMESTAMPS: String = "oc.transcript.timestampsVisible"
     public const val MOTION: String = "oc.effectsMotion"
@@ -62,7 +71,7 @@ public object DevicePreferenceKeys {
     public val READ: Set<String> = linkedSetOf(
         APPEARANCE, THEME_PACK, LOCALE, TEXT_SIZE, ACCENT, FROST, REASONING, TIMESTAMPS, MOTION, CELEBRATIONS, GLOW,
         GLOW_STYLE, LIVE_BACKGROUND, LIVE_HELD_BY_STYLE, LIVE_STYLE, LIVE_INTENSITY, SURFACE_STYLE, CORNERS, DENSITY,
-        GLASS_EDGES, GLASS_LOOK, GLASS_TUNING, WAIT_MARKS,
+        GLASS_EDGES, GLASS_LOOK, GLASS_TUNING, WAIT_MARKS, APPLICATION_THEME, APP_FONTS, CHAT_FONT,
     )
 
     /** The keys that make up the facade's `effects` value (provenance: any of them stored = explicit). */
@@ -76,6 +85,7 @@ public object DevicePreferenceKeys {
         listOf(
             APPEARANCE, THEME_PACK, LOCALE, TEXT_SIZE, ACCENT, FROST, MOTION, GLOW_STYLE, LIVE_STYLE, LIVE_INTENSITY,
             SURFACE_STYLE, CORNERS, DENSITY, DEPTH, EDGES, GLASS_EDGES, GLASS_LOOK, GLASS_TUNING, WAIT_MARKS,
+            APPLICATION_THEME, APP_FONTS, CHAT_FONT,
         ).forEach { app(it, PrefType.Str) }
         listOf(REASONING, TIMESTAMPS, CELEBRATIONS, GLOW, LIVE_BACKGROUND, LIVE_HELD_BY_STYLE)
             .forEach { app(it, PrefType.Bool) }

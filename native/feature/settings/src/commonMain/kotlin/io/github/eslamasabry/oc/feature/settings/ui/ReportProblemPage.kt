@@ -18,9 +18,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.eslamasabry.oc.engine.analytics.health.ProblemReportContent
 import io.github.eslamasabry.oc.engine.analytics.health.ReportClose
+import io.github.eslamasabry.oc.feature.settings.presentation.AppLogMirrorFacts
 import io.github.eslamasabry.oc.feature.settings.presentation.ReportStage
 import io.github.eslamasabry.oc.feature.settings.presentation.ReportUi
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsActions
+import io.github.eslamasabry.oc.feature.settings.presentation.SettingsOutside
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsUi
 import io.github.eslamasabry.oc.ui.design.tokens.Space
 import io.github.eslamasabry.oc.ui.design.type.TextTone
@@ -50,6 +52,14 @@ import io.github.eslamasabry.oc.ui.kitchat.rememberKitRedactedCopyAction
 import io.github.eslamasabry.oc.ui.words.res.Res
 import io.github.eslamasabry.oc.ui.words.res.kitCopied
 import io.github.eslamasabry.oc.ui.words.res.kitReportProblem
+import io.github.eslamasabry.oc.ui.words.res.logMirrorBrowse
+import io.github.eslamasabry.oc.ui.words.res.logMirrorGrant
+import io.github.eslamasabry.oc.ui.words.res.logMirrorGrantBody
+import io.github.eslamasabry.oc.ui.words.res.logMirrorPathUnknown
+import io.github.eslamasabry.oc.ui.words.res.logMirrorPrivateLabel
+import io.github.eslamasabry.oc.ui.words.res.logMirrorPublicLabel
+import io.github.eslamasabry.oc.ui.words.res.logMirrorPublicOff
+import io.github.eslamasabry.oc.ui.words.res.logMirrorTitle
 import io.github.eslamasabry.oc.ui.words.res.appDiagnosticsClearBody
 import io.github.eslamasabry.oc.ui.words.res.appDiagnosticsClearConfirm
 import io.github.eslamasabry.oc.ui.words.res.appDiagnosticsClearTitle
@@ -154,7 +164,7 @@ internal fun ReportProblemPage(
     ) {
         KitSwap(sent?.code, alignment = Alignment.TopStart) { code ->
             Column(verticalArrangement = Arrangement.spacedBy(Space.S2.dp)) {
-                if (code == null) ReportForm(state.reportDescription, report, actions) else ReportSent(code)
+                if (code == null) ReportForm(state.reportDescription, report, actions, state.logMirror) else ReportSent(code)
             }
         }
         IncludedSheet(report, actions)
@@ -204,7 +214,12 @@ internal fun ReportProblemPage(
 
 /** What happened (optional), then the one line that says what goes with it. */
 @Composable
-private fun ColumnScope.ReportForm(description: String, report: ReportUi, actions: SettingsActions) {
+private fun ColumnScope.ReportForm(
+    description: String,
+    report: ReportUi,
+    actions: SettingsActions,
+    logMirror: AppLogMirrorFacts?,
+) {
     val gutter = Modifier.padding(horizontal = LocalKitTokens.current.gutter.dp)
     val field = rememberTextFieldState(description)
     val label = stringResource(Res.string.reportProblemDescribeLabel)
@@ -242,7 +257,7 @@ private fun ColumnScope.ReportForm(description: String, report: ReportUi, action
         modifier = Modifier.testTag("report-included"),
         onClick = { actions.onShowIncluded(true) },
     )
-    KeptOnPhone(report, actions)
+    KeptOnPhone(report, actions, logMirror)
 }
 
 /**
@@ -251,7 +266,7 @@ private fun ColumnScope.ReportForm(description: String, report: ReportUi, action
  * "Everything this phone kept" page's errors and performance lines, inside this page.
  */
 @Composable
-private fun KeptOnPhone(report: ReportUi, actions: SettingsActions) {
+private fun KeptOnPhone(report: ReportUi, actions: SettingsActions, logMirror: AppLogMirrorFacts?) {
     val copyErrors =
         rememberKitRedactedCopyAction(
             label = stringResource(Res.string.reportKeptCopyErrors),
@@ -305,6 +320,34 @@ private fun KeptOnPhone(report: ReportUi, actions: SettingsActions) {
             leading = KitRowLeading.Glyph(KitIcons.delete),
             modifier = Modifier.testTag("report-clear-timings"),
             onClick = actions::onClearTimings,
+        )
+    }
+    logMirror?.let { mirror ->
+        KitSectionLabel(stringResource(Res.string.logMirrorTitle))
+        KitRow(
+            title = stringResource(Res.string.logMirrorPrivateLabel),
+            supporting = mirror.privatePath ?: stringResource(Res.string.logMirrorPathUnknown),
+            supportingMaxLines = 2,
+        )
+        KitRow(
+            title = stringResource(Res.string.logMirrorPublicLabel),
+            supporting =
+                if (mirror.publicEnabled) mirror.publicPath
+                else stringResource(Res.string.logMirrorPublicOff),
+            supportingMaxLines = 2,
+        )
+        if (!mirror.allFilesGranted) {
+            KitRow(
+                title = stringResource(Res.string.logMirrorGrant),
+                supporting = stringResource(Res.string.logMirrorGrantBody),
+                supportingMaxLines = 2,
+                onClick = actions::onGrantAllFilesAccess,
+            )
+        }
+        KitRow(
+            title = stringResource(Res.string.logMirrorBrowse),
+            trailing = KitRowTrailing.Chevron,
+            onClick = { actions.onOutside(SettingsOutside.InternalStorage) },
         )
     }
 }

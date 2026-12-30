@@ -11,6 +11,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import io.github.eslamasabry.oc.android.media.speech.SherpaOnnx
+import io.github.eslamasabry.oc.android.shizuku.ShizukuLinuxAccess
 import io.github.eslamasabry.oc.android.voice.speech.KokoroSink
 import io.github.eslamasabry.oc.android.voice.speech.KokoroTtsConfig
 import io.github.eslamasabry.oc.android.voice.speech.NativeRecognizer
@@ -607,27 +608,35 @@ internal constructor(
                             )
                         val script = PhoneServerScripts.server()
                         when (mode) {
-                            LaunchMode.Manual ->
+                            LaunchMode.Manual -> {
                                 linux.startServer(script, PhoneServerScripts.PORT, recipe)
-                            is LaunchMode.ForAppOpen ->
+                                ShizukuLinuxAccess.sync(app, linux.rootfs, linux.prootIsConfined, true)
+                            }
+                            is LaunchMode.ForAppOpen -> {
                                 linux.startServerForLaunch(
                                     script,
                                     PhoneServerScripts.PORT,
                                     mode.expectedGeneration,
                                     recipe,
                                 )
-                            is LaunchMode.Recovery ->
+                                ShizukuLinuxAccess.sync(app, linux.rootfs, linux.prootIsConfined, true)
+                            }
+                            is LaunchMode.Recovery -> {
                                 linux.restartServer(
                                     script,
                                     PhoneServerScripts.PORT,
                                     mode.expectedGeneration,
                                 )
-                            is LaunchMode.AfterUpdate ->
+                                ShizukuLinuxAccess.sync(app, linux.rootfs, linux.prootIsConfined, true)
+                            }
+                            is LaunchMode.AfterUpdate -> {
                                 linux.restartServer(
                                     script,
                                     PhoneServerScripts.PORT,
                                     mode.expectedGeneration,
                                 )
+                                ShizukuLinuxAccess.sync(app, linux.rootfs, linux.prootIsConfined, true)
+                            }
                         }
                     }
                 } finally {
@@ -716,7 +725,7 @@ internal constructor(
         get() = facts.asStateFlow()
 
     private fun readStatus(): RuntimeStatus =
-        NativeRuntimeStatus.read(
+        (NativeRuntimeStatus.read(
             mapOf(
                 "installed" to linux.installed,
                 "phase" to linux.phase,
@@ -729,7 +738,9 @@ internal constructor(
                 "abi" to android.os.Build.SUPPORTED_ABIS.firstOrNull(),
                 "bytesUsed" to linux.bytesUsed(),
             ) + linux.serverIdleStatus()
-        )
+        )).also { status ->
+            ShizukuLinuxAccess.sync(app, linux.rootfs, linux.prootIsConfined, status.serverRunning)
+        }
 
     private inline fun <T> runCatchingBlocking(block: () -> T): T? =
         try {
@@ -984,6 +995,7 @@ internal constructor(
             val stopped = mutation {
                 check(ownerId() == id)
                 linux.stopServer()
+                ShizukuLinuxAccess.sync(app, linux.rootfs, linux.prootIsConfined, false)
             }
             if (stopped is Outcome.Failed) return@withLock request.failed(StartStepKind.Prepare, stopped)
         }
@@ -1616,6 +1628,7 @@ internal constructor(
             val stopped = mutation {
                 check(expectedOwner == null || ownerId() == expectedOwner)
                 linux.stopServer()
+                ShizukuLinuxAccess.sync(app, linux.rootfs, linux.prootIsConfined, false)
             }
             publish()
             stopped

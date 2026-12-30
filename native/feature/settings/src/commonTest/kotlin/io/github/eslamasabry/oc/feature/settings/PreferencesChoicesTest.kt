@@ -10,6 +10,12 @@ import io.github.eslamasabry.oc.core.data.kv.RawPref
 import io.github.eslamasabry.oc.core.data.lane.WriterLane
 import io.github.eslamasabry.oc.core.data.migration.StateMigrationGate
 import io.github.eslamasabry.oc.engine.settings.prefs.DevicePreferences
+import io.github.eslamasabry.oc.engine.settings.prefs.ApplicationThemeBrightness as StoredThemeBrightness
+import io.github.eslamasabry.oc.engine.settings.prefs.ApplicationThemeChoice as StoredTheme
+import io.github.eslamasabry.oc.engine.settings.prefs.ApplicationThemeSettings
+import io.github.eslamasabry.oc.engine.settings.prefs.ApplicationVisualMode
+import io.github.eslamasabry.oc.engine.settings.prefs.AppFontEntry
+import io.github.eslamasabry.oc.engine.settings.prefs.AppFontsState
 import io.github.eslamasabry.oc.engine.settings.prefs.Effects
 import io.github.eslamasabry.oc.engine.settings.prefs.FineTune
 import io.github.eslamasabry.oc.engine.settings.prefs.LocaleChoice
@@ -22,6 +28,8 @@ import io.github.eslamasabry.oc.feature.settings.presentation.PreferenceMapping
 import io.github.eslamasabry.oc.feature.settings.presentation.PreferencesChoices
 import io.github.eslamasabry.oc.feature.settings.presentation.SurfaceStyle
 import io.github.eslamasabry.oc.ui.design.color.PackId
+import io.github.eslamasabry.oc.ui.design.color.AppTheme
+import io.github.eslamasabry.oc.ui.design.color.AppThemeBrightness
 import io.github.eslamasabry.oc.ui.design.effects.AppearanceMode
 import io.github.eslamasabry.oc.ui.design.motion.MotionLevel
 import io.github.eslamasabry.oc.ui.design.text.AppTextSize
@@ -104,6 +112,50 @@ class PreferencesChoicesTest {
             scope.runCurrent()
             assertEquals(MotionLevel.Full, choices.value.value.motion)
             assertNull(store.get("oc.effectsMotion"))
+        }
+
+    @Test
+    fun `B-THEME-304 application theme settings persist independently and drive the root design tokens`() =
+        rig {
+            val settings =
+                ApplicationThemeSettings(
+                    mode = ApplicationVisualMode.ApplicationTheme,
+                    theme = StoredTheme.Lucent,
+                    brightness = StoredThemeBrightness.Dark,
+                    textSize = StoredTextSize.Large,
+                    motion = StoredMotion.Off,
+                    haptics = false,
+                )
+            assertIs<Outcome.Ok<*>>(
+                choices.set(
+                    PersonalChange.ApplicationTheme(
+                        mode = io.github.eslamasabry.oc.feature.settings.presentation.ApplicationThemeMode.Theme,
+                        theme = AppTheme.Lucent,
+                        brightness = AppThemeBrightness.Dark,
+                        textSize = AppTextSize.Large,
+                        motion = MotionLevel.Off,
+                        haptics = false,
+                    )
+                )
+            )
+            scope.runCurrent()
+            assertEquals(settings.encode(), (store.get("oc.applicationTheme") as PrefValue.Str).value)
+            assertEquals(AppTheme.Lucent, PreferenceMapping.appearance(prefs.value.value).applicationTheme)
+            assertEquals(AppThemeBrightness.Dark, PreferenceMapping.appearance(prefs.value.value).applicationThemeBrightness)
+            assertEquals(AppTextSize.Large, PreferenceMapping.appearance(prefs.value.value).applicationThemeTextSize)
+            assertEquals(false, PreferenceMapping.appearance(prefs.value.value).applicationThemeHaptics)
+        }
+
+    @Test
+    fun `B-FONT-205 app font is global and chat font remains an independent message-body selection`() =
+        rig {
+            val id = "0123456789abcdef0123456789abcdef"
+            val library = AppFontsState(id, listOf(AppFontEntry(id, "Local font")), "serif")
+            assertIs<Outcome.Ok<*>>(prefs.set(PreferenceChange.AppFonts(library)))
+            scope.runCurrent()
+            assertEquals(library, choices.value.value.appFonts)
+            assertEquals(library, prefs.value.value.appFonts)
+            assertEquals(library.encode(), (store.get("oc.appFonts") as PrefValue.Str).value)
         }
 
     @Test

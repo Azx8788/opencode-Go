@@ -383,4 +383,22 @@
     </plurals>
     <string name="composerToolsAgentPicturesOnly">%1$s 只接受图片：请使用“照片库”或“拍照”</string>
     <string name="reviewLooksGood">没问题</string>
+    <string name="connCheckRun">检查连接</string>
+    <string name="appUpdatesRowSummary">检查并安装新版本</string>
+    <string name="migrationRowBody">将项目复制到这部手机上的服务器。Termux 中的内容保持原样。</string>
+    <string name="thisPhoneAnswerTermux">无法连接到 Termux</string>
+    <string name="migrationItemProjectsWhat">复制到“这部手机上”的新文件夹中，不会覆盖已有内容。</string>
+    <string name="migrationExportsNote">私有副本保存在“这部手机上”。副本中的内容不会自动运行或启用。</string>
+    <string name="migrationStart">复制到“这部手机上”</string>
+    <string name="migrationSwitching">正在连接到“这部手机上”…</string>
+    <string name="migrationStepConnect">连接到“这部手机上”</string>
+    <string name="migrationNeedsBuiltin">请先设置“这部手机上”。</string>
+    <string name="migrationSetUpBuiltin">设置“这部手机上”</string>
+    <string name="migrationDestinationChangedFix">“这部手机上”已有的文件仍保持原样。</string>
+    <string name="migrationConnectionFailed">文件已复制，但无法连接到“这部手机上”。</string>
+    <string name="migrationProjectsWhereBody">位于“这部手机上”的 %1$s 文件夹中</string>
+    <string name="migrationExportsWhereBody">%1$s：已保存在“这部手机上”，尚未启用</string>
+    <string name="migrationOpenBuiltin">打开“这部手机上”</string>
+    <string name="migrationRowResume">继续迁移到“这部手机上”</string>
+    <string name="migrationRowRunning">正在迁移到“这部手机上”</string>
 </resources>

@@ -79,13 +79,19 @@ class OcApplication : Application(), GraphOwner {
         // Pictures: disk thumbnails live under the cache folder, one per profile (oc.imageCache.<profileId>).
         KitImages.diskFor = KitFileImageDisk.factory(cacheDir)
         redactor = Redactor() // 2. before any secret is read
+        val logMirror = AppLogMirrorService.of(this, io.github.eslamasabry.oc.core.common.CommonBindings.clock())
         AppLog.install(
             RedactingWriter(
                 redactor,
                 // B-190: the app's own log ring for "Send a problem report".
                 appLogSinks(
                     debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
-                    base = listOf(DiagnosticsLogSink, io.github.eslamasabry.opencode_mobile.telemetry.TelemetryRingSink),
+                    base =
+                        listOf(
+                            DiagnosticsLogSink,
+                            io.github.eslamasabry.opencode_mobile.telemetry.TelemetryRingSink,
+                            logMirror,
+                        ),
                     logcat = LogcatLogSink(),
                     asked = ::logTagAsked,
                 ),
