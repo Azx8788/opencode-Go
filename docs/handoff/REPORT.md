@@ -217,9 +217,24 @@
 
 ---
 
-## Phase 3–7 — 未开始
+## Phase 3 — Shizuku、字体、应用主题、SAF 私有存储、日志镜像 — 2026-12-30（代码已提交，CI 与真机验收未完成）
 
-- **Phase 3（Shizuku、字体、Lucent/Claude 主题、MT SAF、日志镜像）**：未开始；台账对应行已标 `DEFERRED`（Shizuku 5 项、字体 3 项、主题 1 项、SAF 1 项、logs 1 项）。注意 `oc.appFonts`/`oc.chatFont` 字体文件目录 `chat_fonts` 也在 `DEFERRED` 中，Phase 3.2 一起处理。
+- 分支/commit：`phase3/android-integration`（基线 `bd1df967` = `native/reboot`），代码提交 `2e0a46445a0` `feat(phase3): integrate Android access, fonts, app themes and log mirroring [skip ci]`，108 文件 / +7453/-75；交接文档 `docs/handoff/PHASE3_HANDOFF.md`、接手提示词 `docs/handoff/PHASE3_AGENT_PROMPT.md`。
+- CI run：**未 dispatch**。尚未发布正式版；尚未做 360dp en/zh 截图与真机 smoke。
+- 测试（远程 `dal`，XML 实测）：`:android:storage:testDebugUnitTest` 5/5、`:android:diagnostics:testDebugUnitTest` 8/8（`B-LOG-401…408`，含 5 条回归测试先复现后修复重复回放/权限撤销/符号链接/跨天回放）、`:android:fonts:testDebugUnitTest` 4/4、`:android:shizuku:testDebugUnitTest` 59/59、`:engine:settings:desktopTest` 155/155、`:ui:design:desktopTest` 217/217、`:feature:settings:desktopTest` 416 passed / 38 skipped（24 条缺 golden 参考 + 14 条 `@Ignore`）/ 0 failed、`:tools:strings:test` 90/90、`:quality:scan` 133/133、`:ui:kit:compileAndroidMain` BUILD SUCCESSFUL。
+- 未完成/未取得结论：`:quality:test`（完整架构门禁）与 `:androidApp:compileSwitchDebugKotlin :androidApp:compilePreviewDebugKotlin` 在 `dal` 两次执行中因宿主机重启中断，需接手 Agent 续跑；`native/tool/scan_push.sh`、`git diff --check` 通过。
+- 变更：4 个新模块 `:android:shizuku`、`:android:fonts`、`:android:storage`、`:android:diagnostics`（已登记 `MODULE_OWNERS`）；`ShizukuLinuxAccess` 桥接在 `:androidApp` 侧接线，`:android:linux` 保持 HEAD；`AppLogMirrorService` 挂入 `OcApplication`/`AndroidAppGraph`/`MainActivity`；新增 en/zh `strings_phase3.xml` 各 80 键，中英键名与占位符一致；`store-ledger.json` 10 行翻 `READ`（`nativeReader` 路径全部存在）。`Drift` 与 `B-L10N-010` 改为要求新增键有中文对应，保留历史其它语言检查。
+- 数据迁移：读取旧 `oc.appFonts`、`oc.chatFont`、`oc.applicationTheme`、`shizuku_settings`、私有 `chat_fonts`、`logs` 及对应权限/组件，未改旧包数据。
+- 风险/未决：需补完整 `:quality:test` 与 Android 双 flavor 编译结论、CI、设备/截图证据；golden 参考图缺失仍按既有基线风险处理。
+- 证据：`dal:/tmp/p3v-kit.log`、`/tmp/p3u-diagnostics.log`、`/tmp/p3r-settings.log`、`/tmp/p3p-strings.log`、`/tmp/p3o-scan.log`；详见 `docs/handoff/PHASE3_HANDOFF.md` §2。
+
+## 分支合并与单一主分支要求（Owner，2026-12-30）
+
+- 将 `phase3/android-integration` 及尚存工作分支按依赖顺序合并进统一主分支，保留全部已完成工作，不 force push；之后 Phase 4–7 与修复统一在主分支提交，不再长期并行分叉。
+- 同步更新 `REPORT.md`、根目录 `HANDOFF.md`、`docs/handoff/PHASE2_HANDOFF.md`、`docs/handoff/BASELINE.md`、`docs/handoff/PHASE3_HANDOFF.md` 以反映主分支工作流。
+- 本仓库当前默认分支 `native/reboot`，远端 `main` 不存在；最终默认分支/改名操作按 Phase 6 规则由 Owner 确认后执行，**绝不碰 `Azx8788/opencode-plus`**。
+
+## Phase 4–7 — 未开始
 - **Phase 4（Telegram / QQ 官方 / OneBot 11 三通道 + Manager agent）**：未开始；台账 15 个通道相关 `pref`/`secret` 行已标 `DEFERRED`（指向 Phase 4）。`M2Secrets` 中对应 token 已登记为 `Deferred` 而非裸 `Other`。
 - **Phase 5（长期记忆、用量仪表盘、过程卡/统计、精确压缩）**：未开始；`oc.longTermMemory.v1`（secret）、`oc.longTermMemory.present.v1`（pref）、`mobile.long-term-memory`（name）标 `DEFERRED`（Phase 5.1），`oc.compactionBackups.v1.` 标 `DEFERRED`（Phase 5.4）。旧 `oc.appLaunchStatistics.v1`/`oc.requestLog.v1`/`oc.taskTrace.` 已 `DROPPED`（Phase 5 若做新用量仪表盘需用 Native 自己的数据源，不假装旧键已迁移）。
 - **Phase 6（发布 hardening：Termux/A2A/ACP/桌面路径裁剪、许可证声明补齐、隐私复核、candidate lane、tag `v5.0.0+2000000`、正式签名与分支切换 `main`）**：未开始。特别注意：

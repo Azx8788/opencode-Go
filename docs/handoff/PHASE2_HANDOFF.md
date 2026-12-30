@@ -1,4 +1,6 @@
 # Phase 2 交接文档（Providers 高级能力 / Claude 网关 / 备份恢复 v2）
+> **2026-12-30 工作流更新（Owner）**：当前交接入口已变为 `docs/handoff/PHASE3_HANDOFF.md`（提示词 `docs/handoff/PHASE3_AGENT_PROMPT.md`）。`phase3/android-integration` 及尚存工作分支需合并进统一主分支，之后 Phase 4–7 与全部修复统一在主分支提交，不再长期并行分叉；本文中的 Phase 2 分叉步骤仅作为历史记录。不 force push、不碰旧仓库 `Azx8788/opencode-plus`。
+
 
 > **读者**：接手 **Phase 2** 的工程师或 Agent（Owner 将本阶段交给他人执行）。
 > **前置阅读顺序**：本文（主执行手册） → `docs/handoff/AGENT_BRIEF.md`（原始任务书原样快照） → `docs/handoff/REPORT.md`（Owner 覆盖规则与 Phase 0/1 实际结果） → `docs/handoff/BASELINE.md`（基线、签名、环境细节）。

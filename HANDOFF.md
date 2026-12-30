@@ -1,4 +1,16 @@
-# Phase 2.3 交接文档 — 备份/恢复 v2 接线（已完成，CI 全绿）
+# OpenCode Go Native — 当前交接：Phase 3（Android 集成）
+
+> 更新时间：2026-12-30。主入口现在是 **`docs/handoff/PHASE3_HANDOFF.md`**，接手提示词是 **`docs/handoff/PHASE3_AGENT_PROMPT.md`**，真实执行记录见 **`docs/handoff/REPORT.md`**（Owner 覆盖规则在该文件 §0，优先级高于 `docs/handoff/AGENT_BRIEF.md` 正文冲突条款）。
+>
+> 工作分支：`phase3/android-integration`（基线 `bd1df967` = `native/reboot`）；Phase 3 代码提交 `2e0a46445a0`。**尚未 dispatch CI、尚未发布正式版**。
+>
+> Owner 新要求：把 `phase3/android-integration` 及尚存工作分支合并进统一主分支，之后 Phase 4–7 与全部修复统一在主分支提交，不再长期并行分叉；同步更新 `REPORT.md`、本文件、`PHASE2_HANDOFF.md`、`BASELINE.md`、`PHASE3_HANDOFF.md`。不 force push、不碰旧仓库 `Azx8788/opencode-plus`、不改写历史；最终默认分支切换需 Owner 确认。
+>
+> 已完成 3.1 Shizuku（59 项通过）、3.2 字体（4+155 项）、3.3 Lucent/Claude 主题（217 项 + 设置页 416 通过/38 跳过）、3.4 SAF 私有存储（5 项）、3.5 日志镜像（8 项）；中英 `strings_phase3.xml` 各 80 键、`:tools:strings:test` 90/90、`:quality:scan` 133/133、`:ui:kit:compileAndroidMain` 成功。**未完成**：完整 `:quality:test`、Android 双 flavor 编译、CI 与真机/360dp 截图验收。远程 `dal` 的重连与续跑命令见 `docs/handoff/PHASE3_HANDOFF.md` §3。
+
+---
+
+## 历史：Phase 2.3 交接文档 — 备份/恢复 v2 接线（已完成，CI 全绿）
 
 > **2026-12-26 仓库历史清理（Owner 授权的一次性操作）**：为缩小仓库体积，用 `git-filter-repo` 从全部历史中移除了测试/CI 不依赖的媒体文件（7,247 个 png/jpg/gif/mp4/webm/ico，约 1.18 GB 当前树），保留 `native/**/goldens`、`native/**/screenshots`、`native/android/camera/src/test/resources/qr`、`native/android/widgets/src/main/res/drawable*`、`docs/native/qa/s31-app` 及全部源码/测试/文本证据；强推了 4 个分支与 `gradle-dist-9.9.0` tag，因此**本文档及 `REPORT.md` / `PHASE2_HANDOFF.md` 中此前引用的所有 commit SHA 均属清理前历史，已失效**。清理前后分支 tip 映射：
 > - `native/reboot`：`b7a51dbefc` → `85fac75e55`
