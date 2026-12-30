@@ -19,7 +19,7 @@
 | 签名策略 | Phase 1.2 要求一律使用旧 release keystore；Phase 1 期间曾暂定测试/预发布用测试签名 | **所有安装包（release/benchmark/preview/apk/custom/official/test draft）统一使用正式证书 `6EF379E5…7EFFC`（`6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`，PKCS12 alias `1`）；`verifyProductionLineage` 拒绝 test/preview/upstream 证书** | Owner 后续覆盖要求（优先于早期“只有正式版我才会签名”）；正式 keystore 仅存仓库外 `/root/projects/native-handoff/release-keystore/`，GitHub Secrets 已配置，本地 `native/key.properties` 已 gitignore |
 | 旧正式证书 | `PUBLIC_CI_CERT_SHA256` 改本仓库证书 | **`6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`**（旧正式 APK `apksigner` 实测值） | 上游 `1DE5BF…`、`842284…` 与 Legacy CI `2D010C…` 均非旧正式 lineage，已拒绝 |
 | ABI | arm64 only（x86_64 仅 emulator） | **release 严格 `arm64-v8a` only**：`splits.abi.include("arm64-v8a")`、`isUniversalApk = false`、release `jniLibs.excludes` 排除 `armeabi-v7a`/`x86`/`x86_64` | Owner 第 10 行 + brief §2.9 |
-| `main` 分支 | Phase 6 第 8 项最终切换 | **不创建、不触碰远端 `main`**；`scripts/native-release.sh` 内 `RELEASE_BRANCH="main"` 是目标契约，留到 Phase 6 第 8 项分支切换后使用 | brief §4.5 `不要碰 main` + Phase 6 第 8 项 |
+| `main` 分支 | Phase 6 第 8 项最终切换 | **2026-12-30 已按 Owner 要求建立统一主分支 `main`**：由 `baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`（= `native/reboot`，`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）线性快进合并，再加修复提交 `f7a8271ec`、`00cfc172a`、`1683478a8`；此后修复与 Phase 4–7 统一提交到 `main`。默认分支仍是 `native/reboot`（未切换，待 Owner 确认），`native/reboot` 暂留在 `bd1df967` | Owner 2026-12-30 要求 + 2026-12-30 实跑 |
 
 ## 0.1 最终报告汇总（§11 要求的 7 项，当前累计状态）
 
@@ -217,22 +217,33 @@
 
 ---
 
-## Phase 3 — Shizuku、字体、应用主题、SAF 私有存储、日志镜像 — 2026-12-30（代码已提交，CI 与真机验收未完成）
+## Phase 3 — Shizuku、字体、应用主题、SAF 私有存储、日志镜像 — 2026-12-30（已合并入 `main`，CI 已实跑；detekt 债务未清）
 
-- 分支/commit：`phase3/android-integration`（基线 `bd1df967` = `native/reboot`），代码提交 `2e0a46445a0` `feat(phase3): integrate Android access, fonts, app themes and log mirroring [skip ci]`，108 文件 / +7453/-75；交接文档 `docs/handoff/PHASE3_HANDOFF.md`、接手提示词 `docs/handoff/PHASE3_AGENT_PROMPT.md`。
-- CI run：**未 dispatch**。尚未发布正式版；尚未做 360dp en/zh 截图与真机 smoke。
+- 分支/commit：`main`（合并链 `baseline/c9ef9ec1` `8d317960` → `phase2/providers-gateway-backup`/`native/reboot` `bd1df967` → `phase3/android-integration` `2e0a4644` + `75c40655` → 修复 `f7a8271ec`、`00cfc172a`、`1683478a8`）；代码提交 `2e0a46445a0`（108 文件 / +7453/-75）；交接文档 `docs/handoff/PHASE3_HANDOFF.md`、`docs/handoff/PHASE3_AGENT_PROMPT.md`。未 force push、未改写历史。
+- CI run（全部在 `Azx8788/opencode-Go`，`workflow_dispatch`）：
+  - `52785070702`（`phase3/android-integration` @ `75c40655`，custom tasks）：**failure** —— `:quality:secTest` 的 `ExportedSurfaceTest` 报 `SURFACE-SNAPSHOT` 与 `SURFACE-PROVIDER`（Phase 3.4 的 `InternalStorageProvider` 作为 SAF DocumentsProvider 必须 `exported=true`，而门禁当时一律拒绝 exported provider）；同次 `:quality:compileAllTestSources` 跑通（desktop、JVM、Android 全部测试源编译），`:androidApp:compileSwitchDebugKotlin` 与 `:androidApp:compilePreviewDebugKotlin` 均成功。https://github.com/Azx8788/opencode-Go/actions/runs/52785070702
+  - `52788265777`（`main` @ `f7a8271ec`，custom tasks）：**success** —— `:quality:test` 171/171、`:quality:secTest` 64/64、`:quality:compileAllTestSources` 运行、双 flavor `compileDebugKotlin` 运行，0 失败 0 跳过。https://github.com/Azx8788/opencode-Go/actions/runs/52788265777
+  - `52792098888`（`main` @ `f7a8271ec`，fast lane）：**failure** —— android unit 2351 项中 2 失败：`ManifestHardeningTest`（清单组件数 14→15）与 `ClaudeGatewayServerTest B-CLGW-168`（测试 rebind 未设 `SO_REUSEADDR`，启动探针留下的 TIME_WAIT 造成竞态）；其余 job（compile、apk、9 个 desktop 分片、detekt job）通过。https://github.com/Azx8788/opencode-Go/actions/runs/52792098888
+  - `52795326418`（`main` @ `00cfc172a`，fast lane）：**所有 job 通过、summary FAIL** —— compile、apk（72 MB preview-benchmark）、9 个 desktop 分片 7603 项（其中 6 项失败见下）、android unit 2351/2351、detekt job 通过；summary 判 FAIL 的两条原因：① **detekt ratchet 476 条新告警**（Phase 3 代码在 `dal` 上从未跑 detekt）；② `feature/updates` `UpdatesViewModelTest` 6 项失败（既有夹具缺陷，见下）。https://github.com/Azx8788/opencode-Go/actions/runs/52795326418
 - 测试（远程 `dal`，XML 实测）：`:android:storage:testDebugUnitTest` 5/5、`:android:diagnostics:testDebugUnitTest` 8/8（`B-LOG-401…408`，含 5 条回归测试先复现后修复重复回放/权限撤销/符号链接/跨天回放）、`:android:fonts:testDebugUnitTest` 4/4、`:android:shizuku:testDebugUnitTest` 59/59、`:engine:settings:desktopTest` 155/155、`:ui:design:desktopTest` 217/217、`:feature:settings:desktopTest` 416 passed / 38 skipped（24 条缺 golden 参考 + 14 条 `@Ignore`）/ 0 failed、`:tools:strings:test` 90/90、`:quality:scan` 133/133、`:ui:kit:compileAndroidMain` BUILD SUCCESSFUL。
-- 未完成/未取得结论：`:quality:test`（完整架构门禁）与 `:androidApp:compileSwitchDebugKotlin :androidApp:compilePreviewDebugKotlin` 在 `dal` 两次执行中因宿主机重启中断，需接手 Agent 续跑；`native/tool/scan_push.sh`、`git diff --check` 通过。
+- 已修复并推送（`main`）：
+  - `f7a8271ec` `fix(quality): allow the MANAGE_DOCUMENTS DocumentsProvider`：`ExportedSurface` 只放行 `exported=true` + `permission=android.permission.MANAGE_DOCUMENTS` + `grantUriPermissions=true` + `android.content.action.DOCUMENTS_PROVIDER` 过滤器的 provider，其余 exported provider 仍报 `SURFACE-PROVIDER`；`quality/config/sec/exported-surface.txt` 增加该组件行；`SecGatesPlantedTest` 新增 4 种拒绝变体的植入用例；`plan/16-security-privacy-release.md` 增加 CR16-20 与组件行。
+  - `00cfc172a` `test(android): fix port-reuse race and count the SAF provider`：`ManifestHardeningTest` 组件数改为 15（含 Phase 3.4 的 SAF provider）；`B-CLGW-168` 的 rebind 改用 `SO_REUSEADDR`。
+  - `1683478a8` `test(updates): point the release fixture at this repository`：`UpdateFakes.kt` 的 `PAGE_URL`/`FILES` 由上游 `Eslamasabry/opencode-mobile-next` 改为 `Azx8788/opencode-Go`（`isTrustedReleaseFileUrl` 只信任本仓库，原夹具使 `offerable()` 恒为 false，6 项 `UpdatesViewModelTest` 因此拿不到更新）。
+- 未完成/阻塞：
+  - **detekt 476 条新告警**（本地 `native/tool/qa/detekt.sh --new-against origin/native/reboot` 复跑计数与 CI 一致）：274 MagicNumber、99 MaxLineLength、28 ReturnCount、14 CyclomaticComplexMethod、10 WildcardImport、9 LongParameterList、9 LongMethod、9 TooGenericExceptionCaught、6 ComplexCondition、6 LoopWithTooManyJumpStatements、5 TooManyFunctions、3 UseCheckOrError、2 ThrowsCount、1 NestedBlockDepth、1 UnusedPrivateMember；分布在 57 个文件，最多的是 `ui/design/.../ApplicationThemes.kt` 92、`android/shizuku/.../ShizukuSafetyOverlay.kt` 70、`ShizukuController.kt` 68、`engine/settings/.../AppFonts.kt` 44、`ShizukuCommandService.kt` 26、`ShizukuNativeBridge.kt` 20、`LogFileMirror.kt` 18。按仓库规则须修复（不得重新基线化或无故 `@Suppress`），尚未开始。
+  - 360dp en/zh 截图与真机 smoke 未做；正式发布未执行；`native/reboot` 尚未快进到 `main`，默认分支切换待 Owner 确认。
 - 变更：4 个新模块 `:android:shizuku`、`:android:fonts`、`:android:storage`、`:android:diagnostics`（已登记 `MODULE_OWNERS`）；`ShizukuLinuxAccess` 桥接在 `:androidApp` 侧接线，`:android:linux` 保持 HEAD；`AppLogMirrorService` 挂入 `OcApplication`/`AndroidAppGraph`/`MainActivity`；新增 en/zh `strings_phase3.xml` 各 80 键，中英键名与占位符一致；`store-ledger.json` 10 行翻 `READ`（`nativeReader` 路径全部存在）。`Drift` 与 `B-L10N-010` 改为要求新增键有中文对应，保留历史其它语言检查。
 - 数据迁移：读取旧 `oc.appFonts`、`oc.chatFont`、`oc.applicationTheme`、`shizuku_settings`、私有 `chat_fonts`、`logs` 及对应权限/组件，未改旧包数据。
-- 风险/未决：需补完整 `:quality:test` 与 Android 双 flavor 编译结论、CI、设备/截图证据；golden 参考图缺失仍按既有基线风险处理。
-- 证据：`dal:/tmp/p3v-kit.log`、`/tmp/p3u-diagnostics.log`、`/tmp/p3r-settings.log`、`/tmp/p3p-strings.log`、`/tmp/p3o-scan.log`；详见 `docs/handoff/PHASE3_HANDOFF.md` §2。
+- 风险/未决：detekt 476 条新告警需清理后才能取得全绿 fast lane；截图与真机证据未做；golden 参考图缺失仍按既有基线风险处理。
+- 证据：`dal:/tmp/p3v-kit.log`、`/tmp/p3u-diagnostics.log`、`/tmp/p3r-settings.log`、`/tmp/p3p-strings.log`、`/tmp/p3o-scan.log`；CI 链接见上；详见 `docs/handoff/PHASE3_HANDOFF.md` §2。
 
 ## 分支合并与单一主分支要求（Owner，2026-12-30）
 
-- 将 `phase3/android-integration` 及尚存工作分支按依赖顺序合并进统一主分支，保留全部已完成工作，不 force push；之后 Phase 4–7 与修复统一在主分支提交，不再长期并行分叉。
-- 同步更新 `REPORT.md`、根目录 `HANDOFF.md`、`docs/handoff/PHASE2_HANDOFF.md`、`docs/handoff/BASELINE.md`、`docs/handoff/PHASE3_HANDOFF.md` 以反映主分支工作流。
-- 本仓库当前默认分支 `native/reboot`，远端 `main` 不存在；最终默认分支/改名操作按 Phase 6 规则由 Owner 确认后执行，**绝不碰 `Azx8788/opencode-plus`**。
+- 要求：把 `phase3/android-integration` 及尚存工作分支按依赖顺序合并进统一主分支，保留全部已完成工作，不 force push；之后 Phase 4–7 与修复统一在主分支提交，不再长期并行分叉；同步更新交接文档。
+- **2026-12-30 执行结果**：远端五个分支实为线性祖先链（`baseline/c9ef9ec1-qa` = `baseline/c9ef9ec1` `8d317960` ⊂ `phase2/providers-gateway-backup` = `native/reboot` `bd1df967` ⊂ `phase3/android-integration` `75c40655`），因此合并是快进，无冲突、无内容丢失、无历史改写。已新建并推送 `main`（首个提交 `f7a8271ec`，当前 `1683478a8`），包含三个大分支的全部提交与后续修复；`phase3/android-integration`、`phase2/providers-gateway-backup`、`baseline/*` 保持原指针作为历史/基线快照。
+- 默认分支仍是 `native/reboot`（`bd1df967`，尚未快进、未切换），切换默认分支到 `main` 与 `native/reboot` 改名按 Phase 6 规则待 Owner 确认后执行；**绝不碰 `Azx8788/opencode-plus`**。
+- 后续所有修复与 Phase 4–7 只在 `main` 提交；每次提交前跑 `bash native/tool/scan_push.sh` 与 `native/tool/check_commits.sh`。
 
 ## Phase 4–7 — 未开始
 - **Phase 4（Telegram / QQ 官方 / OneBot 11 三通道 + Manager agent）**：未开始；台账 15 个通道相关 `pref`/`secret` 行已标 `DEFERRED`（指向 Phase 4）。`M2Secrets` 中对应 token 已登记为 `Deferred` 而非裸 `Other`。

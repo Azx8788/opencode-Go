@@ -1,5 +1,5 @@
 # OpenCode Plus Native — Baseline & Phase 0 记录
-> **2026-12-30 工作流更新（Owner）**：当前交接入口已变为 `docs/handoff/PHASE3_HANDOFF.md`（提示词 `docs/handoff/PHASE3_AGENT_PROMPT.md`）。`phase3/android-integration` 及尚存工作分支需合并进统一主分支，之后 Phase 4–7 与全部修复统一在主分支提交，不再长期并行分叉；本文中的 Phase 2 分叉步骤仅作为历史记录。不 force push、不碰旧仓库 `Azx8788/opencode-plus`。
+> **2026-12-30 工作流更新（Owner）**：当前交接入口已变为 `docs/handoff/PHASE3_HANDOFF.md`（提示词 `docs/handoff/PHASE3_AGENT_PROMPT.md`）。`main` 已建立（2026-12-30，`1683478a8`），三个大分支已快进合并入 `main`，之后 Phase 4–7 与全部修复统一在 `main` 提交，不再长期并行分叉；本文中的 Phase 2 分叉步骤仅作为历史记录。不 force push、不碰旧仓库 `Azx8788/opencode-plus`。
 
 
 > 本文记录接管起点、旧线冻结、上游镜像、凭据准备和 Phase 1 之前的基线测试/扫描证据。

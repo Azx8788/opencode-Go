@@ -1,12 +1,14 @@
-# OpenCode Go Native — 当前交接：Phase 3（Android 集成）
+# OpenCode Go Native — 当前交接：Phase 3（Android 集成，已合并入 `main`）
 
-> 更新时间：2026-12-30。主入口现在是 **`docs/handoff/PHASE3_HANDOFF.md`**，接手提示词是 **`docs/handoff/PHASE3_AGENT_PROMPT.md`**，真实执行记录见 **`docs/handoff/REPORT.md`**（Owner 覆盖规则在该文件 §0，优先级高于 `docs/handoff/AGENT_BRIEF.md` 正文冲突条款）。
+> 更新时间：2026-12-30。主入口是 **`docs/handoff/PHASE3_HANDOFF.md`**，接手提示词是 **`docs/handoff/PHASE3_AGENT_PROMPT.md`**，真实执行记录见 **`docs/handoff/REPORT.md`**（Owner 覆盖规则在该文件 §0，优先级高于 `docs/handoff/AGENT_BRIEF.md` 正文冲突条款）。
 >
-> 工作分支：`phase3/android-integration`（基线 `bd1df967` = `native/reboot`）；Phase 3 代码提交 `2e0a46445a0`。**尚未 dispatch CI、尚未发布正式版**。
+> **统一主分支 `main` 已建立并推送**：`baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`/`native/reboot`（`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）是线性祖先链，快进合并无冲突；`main` 当前 `1683478a8`（含修复 `f7a8271ec`、`00cfc172a`、`1683478a8`）。之后 Phase 4–7 与全部修复只在 `main` 提交。默认分支仍为 `native/reboot`（`bd1df967`，未快进/未切换，待 Owner 确认）；不 force push、不碰旧仓库 `Azx8788/opencode-plus`。
 >
-> Owner 新要求：把 `phase3/android-integration` 及尚存工作分支合并进统一主分支，之后 Phase 4–7 与全部修复统一在主分支提交，不再长期并行分叉；同步更新 `REPORT.md`、本文件、`PHASE2_HANDOFF.md`、`BASELINE.md`、`PHASE3_HANDOFF.md`。不 force push、不碰旧仓库 `Azx8788/opencode-plus`、不改写历史；最终默认分支切换需 Owner 确认。
+> **CI 实测（`workflow_dispatch`）**：`52788265777`（`main` @ `f7a8271ec`，custom tasks）**success** —— `:quality:test` 171/171、`:quality:secTest` 64/64、`:quality:compileAllTestSources` 运行、双 flavor `compileDebugKotlin` 成功；`52795326418`（`main` @ `00cfc172a`，fast lane）所有 job 通过（compile、72 MB preview APK、9 个 desktop 分片 7603 项、android unit 2351/2351、detekt job），但 summary **FAIL**：① **detekt ratchet 476 条新告警**（Phase 3 代码在 `dal` 从未跑 detekt，须修复，不得重新基线化/无故 `@Suppress`）；② `feature/updates` `UpdatesViewModelTest` 6 项失败（夹具 URL 指向旧上游，已在 `1683478a8` 修复，待复跑）。首次 `52785070702` 暴露的 `ExportedSurfaceTest` 已在 `f7a8271ec` 修复（plan 16 CR16-20）。
 >
-> 已完成 3.1 Shizuku（59 项通过）、3.2 字体（4+155 项）、3.3 Lucent/Claude 主题（217 项 + 设置页 416 通过/38 跳过）、3.4 SAF 私有存储（5 项）、3.5 日志镜像（8 项）；中英 `strings_phase3.xml` 各 80 键、`:tools:strings:test` 90/90、`:quality:scan` 133/133、`:ui:kit:compileAndroidMain` 成功。**未完成**：完整 `:quality:test`、Android 双 flavor 编译、CI 与真机/360dp 截图验收。远程 `dal` 的重连与续跑命令见 `docs/handoff/PHASE3_HANDOFF.md` §3。
+> **尚未完成**：detekt 476 条清理与复跑全绿 fast lane、`native/reboot` 快进到 `main`、360dp en/zh 截图与真机 smoke、正式发布（未执行）。
+>
+> 已实现 3.1 Shizuku（59 项）、3.2 字体（4+155 项）、3.3 Lucent/Claude 主题（217 项 + 设置页 416 通过/38 跳过）、3.4 SAF 私有存储（5 项）、3.5 日志镜像（8 项）；中英 `strings_phase3.xml` 各 80 键、`:tools:strings:test` 90/90、`:quality:scan` 133/133、`:ui:kit:compileAndroidMain` 成功。远程 `dal` 在本轮沙箱已不可达（无 SSH 密钥），后续以 GitHub CI 为准。
 
 ---
 

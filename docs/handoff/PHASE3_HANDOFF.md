@@ -7,9 +7,14 @@
 ## 0. 交接时的仓库事实
 
 - 目标仓库：`https://github.com/Azx8788/opencode-Go`（PUBLIC，当前默认分支 `native/reboot`，远端 `main` 目前**不存在**）。**绝不向旧仓库 `Azx8788/opencode-plus` 推 Native 代码**，不改其 `main`/tag/Release。
-- 本次工作分支：`phase3/android-integration`，基线 `bd1df967e25e`（= `origin/native/reboot`）。
+- **2026-12-30 合并结果**：`baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`（= `native/reboot`，`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）是线性祖先链，已快进合并进新建的 **`main`**（当前 `1683478a8`，含修复 `f7a8271ec`、`00cfc172a`、`1683478a8`）；之后所有修复与 Phase 4–7 只在 `main` 提交。默认分支仍 `native/reboot`（`bd1df967`，未快进/未切换，待 Owner 确认）；`phase3/android-integration` 等旧分支保留为历史/基线快照。
+- 原工作分支：`phase3/android-integration`，基线 `bd1df967e25e`（= `origin/native/reboot`）。
 - Phase 3 代码提交：`2e0a46445a0` `feat(phase3): integrate Android access, fonts, app themes and log mirroring [skip ci]`（108 文件、+7453/-75，已过 `native/tool/scan_push.sh` 与 `git diff --check`）。
-- **尚未 dispatch GitHub Actions CI；尚未发布正式版；尚未做真机/模拟器 360dp 截图验收。**
+- **CI 已实跑（2026-12-30，全部 `workflow_dispatch`）**：
+  - `52785070702`（`phase3/android-integration` @ `75c40655`，custom tasks）**failure**：`:quality:secTest` 的 `ExportedSurfaceTest` 报 `SURFACE-SNAPSHOT`/`SURFACE-PROVIDER`（SAF `InternalStorageProvider` 必须 `exported=true`）；同次 `:quality:compileAllTestSources` 跑通、双 flavor `compileDebugKotlin` 成功。
+  - `52788265777`（`main` @ `f7a8271ec`，custom tasks）**success**：`:quality:test` 171/171、`:quality:secTest` 64/64、`compileAllTestSources` 运行、双 flavor 编译运行。**这两项 Phase 3 遗留“无结论”门禁已取得通过结论。**
+  - `52795326418`（`main` @ `00cfc172a`，fast lane）：compile / apk（72 MB preview-benchmark）/ 9 个 desktop 分片 7603 项 / android unit 2351 / detekt job 全部通过；**summary FAIL**：detekt ratchet 476 条新告警 + `feature/updates` `UpdatesViewModelTest` 6 项失败（夹具 URL 指向旧上游，已在 `1683478a8` 修复，待复跑）。
+- **尚未完成**：detekt 476 条新告警清理（见 §2 末）、`native/reboot` 快进到 `main`、默认分支切换（待 Owner 确认）、360dp en/zh 截图与真机 smoke、正式发布。
 - Owner 覆盖规则（高于 `AGENT_BRIEF.md` 正文冲突条款，详见 `REPORT.md` §0）：包名 `com.azx8788.opencode.go`（`preview` 为 `.preview`）、Kotlin namespace 保持 `io.github.eslamasabry.opencode_mobile`、只发 `arm64-v8a`、所有安装包统一正式证书 `6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`、`minSdk 26` / `targetSdk 36` / `compileSdk 37.1`、无 Firebase 要求。
 - **新增文案只做英文与简体中文**：`values/strings_phase3.xml` 与 `values-zh/strings_phase3.xml` 各 80 键逐一配对，占位符一致；保留历史其它语言文件，不作为新增键门槛。`Drift` 与 `B-L10N-010` 已改为要求新增键有中文对应，仍校验已存在翻译与占位符；`translation-state/zh.tsv` 已写回。
 
@@ -49,14 +54,15 @@
 | `:quality:scan` | 133 passed / 0 failed |
 | `:ui:kit:compileAndroidMain` | BUILD SUCCESSFUL |
 
-**未完成、必须继续验证：**
-1. `:quality:test`（完整架构门禁，含 `compileAllTestSources`）；`dal` 在两次执行中因宿主机重启中断，**没有结论**。
-2. `:androidApp:compileSwitchDebugKotlin :androidApp:compilePreviewDebugKotlin`（两个 flavor 的编译）；同上，没有结论。
-3. `:androidApp:assembleSwitchDebug` / 360dp en+zh 截图与真机 smoke；未执行。
-4. GitHub Actions CI：未 dispatch；正式发布：未执行。
+**2026-12-30 CI 结论（取代 dal 的“无结论”）：**
+1. `:quality:test`（含 `:quality:secTest` 与 `compileAllTestSources`）：CI run `52788265777`（`main` @ `f7a8271ec`）**171/171 + 64/64 通过、0 失败 0 跳过**；`compileAllTestSources` 明确输出 `test sources compiled: desktop, JVM and Android`。
+2. `:androidApp:compileSwitchDebugKotlin :androidApp:compilePreviewDebugKotlin`：run `52785070702` 与 `52788265777` 均 **BUILD SUCCESSFUL**。
+3. fast lane `52795326418`（`main` @ `00cfc172a`）：compile、apk、9 个 desktop 分片（7603 项，6 项失败见下）、android unit 2351/2351、detekt job 通过；summary FAIL。
+4. **仍待处理**：① **detekt ratchet 476 条新告警**（`native/tool/qa/detekt.sh --new-against origin/native/reboot` 可本地复现同样计数；规则分布：274 MagicNumber、99 MaxLineLength、28 ReturnCount、14 CyclomaticComplexMethod、10 WildcardImport、9 LongParameterList、9 LongMethod、9 TooGenericExceptionCaught、6 ComplexCondition、6 LoopWithTooManyJumpStatements、5 TooManyFunctions、3 UseCheckOrError、2 ThrowsCount、1 NestedBlockDepth、1 UnusedPrivateMember；57 个文件，最多 `ApplicationThemes.kt` 92、`ShizukuSafetyOverlay.kt` 70、`ShizukuController.kt` 68、`AppFonts.kt` 44）；② `feature/updates` `UpdatesViewModelTest` 6 项夹具 URL 失败（`1683478a8` 已改，需复跑确认）；③ `:androidApp:assembleSwitchDebug` / 360dp en+zh 截图与真机 smoke 未执行；④ 正式发布未执行。
 
 ## 3. 远程构建机 `dal` 与续跑方法
 
+- **2026-12-30 新沙箱说明**：本轮接手沙箱没有 `/root/.ssh` 密钥与 `/root/projects/native-handoff`，`dal` 不可达；构建与门禁改由 GitHub-hosted `native-ci.yml` 执行（`ubuntu-latest`）。以下为原 `dal` 记录，仅作历史参考。
 - `ssh dal` → `us-dal03.altare.global:29213`，密钥 `/root/.ssh/id_ed25519_private`（指纹 `SHA256:uID9PifuXH2qmph9Lyn1Bn5M6ss3gJ3YaomdtKWfXpg`），host key `AAAAC3NzaC1lZDI1NTE5AAAAIA73aKVBlUTJi1hhEasVTd7u+2adGPH5hubveepkg4P5`；真实 IP `142.0.206.116`，手机 TUN 下解析为 fake-ip `198.18.0.10`。SSH 经常在 banner 前断连，**必须重试循环**；可尝试 `ssh -oHostName=142.0.206.116 -oHostKeyAlias=us-dal03.altare.global dal`。不要关闭严格主机校验。
 - `dal`：Ubuntu 24.04，cgroup 4 GiB / ~2 CPU；`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`、`ANDROID_HOME=/root/android-sdk`；已装 JDK 17/21、sherpa AAR、`libgl1 libglx-mesa0`（修复 Skiko `libGL.so.1` 缺失导致的 234 个桌面 UI 失败）。**内存峰值易触发容器重启**，建议拆阶段、每阶段单独 Gradle 调用，堆按模块选择（`:ui:words` / 完整质量门禁 3000m，其余 1400–2350m）。
 - 同步：`/tmp/opencode/sync_dal.sh` 只发 `git ls-files -m -o`；改回 HEAD 的已跟踪文件须手动推到远端（如 `native/android/linux/build.gradle.kts`、`native/android/linux/.../BuiltinLinux.kt`）。

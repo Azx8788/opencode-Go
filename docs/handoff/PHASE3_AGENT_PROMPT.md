@@ -21,22 +21,22 @@
 - 测试用 B-AREA-NNN 命名并先写失败测试再实现；提交信息英文 type(scope): summary，纯文档带 [skip ci]；推送前运行 bash native/tool/scan_push.sh。
 - CI 顺序必须是 测试 → 构建 → 发布正式版，任一阶段失败或取消都不得继续发布。未拿到通过的 CI 结论前，绝不声称已发布。正式发布前更新 pubspec.yaml 为未用过的版本并补 CHANGELOG.md；先 draft，不自动 publish；最终分支切换/默认分支改名须先与 Owner 确认。
 
-## 分支合并与单一主分支（Owner 明确要求，优先执行）
-- 当前仓库默认分支 native/reboot，远端 main 尚不存在；phase3/android-integration（含 Phase 3 代码提交 2e0a464 与本交接文档）尚未合并进主分支。
-- 按依赖顺序把 phase3/android-integration 及尚存的其它工作分支合并到统一主分支，保留全部已完成工作，不 force push。若 Owner 已指定主分支名则合并到该分支；否则在 native/reboot 基础上明确建立/切换主分支，并把后续全部 Phase 4–7 与修复统一提交在主分支上，不再长期并行分叉。临时隔离验证可用 worktree，但不改写已有历史。
-- 同步更新相关文档以反映新工作流：docs/handoff/REPORT.md（§0、Phase 3 小节与状态）、根目录 HANDOFF.md、docs/handoff/PHASE2_HANDOFF.md、docs/handoff/BASELINE.md、docs/handoff/PHASE3_HANDOFF.md。写清主分支名称、合并来源、验证结论与停止条件。不要修改旧仓库或其它 tag/Release。
+## 分支合并与单一主分支（已完成，2026-12-30）
+- `main` 已建立并推送（当前 `1683478a8`）：`baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`/`native/reboot`（`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）是线性祖先链，快进合并，无冲突、无历史改写、无 force push；`phase3/android-integration`、`phase2/providers-gateway-backup`、`baseline/*` 保留原指针作历史/基线快照。
+- 之后 Phase 4–7 与全部修复只在 `main` 提交，不再开长期并行分支；默认分支仍是 `native/reboot`（`bd1df967`，未快进），把 `native/reboot` 快进到 `main` 与切换默认分支到 `main` 仍须先与 Owner 确认。
 
-## Phase 3 当前真实状态（不要重复已完成的工作）
-- 已提交代码：2e0a464，108 文件，覆盖 3.1 Shizuku、3.2 字体、3.3 Lucent/Claude 主题、3.4 SAF 私有存储、3.5 日志镜像；store-ledger.json 10 行翻 READ；MODULE_OWNERS 已登记 4 个新模块；strings_phase3.xml 中英各 80 键。
-- 在远程 dal 上实测通过：:android:storage 5、:android:diagnostics 8（含 5 条新回归测试，已修重复回放/权限撤销/符号链接/跨天回放）、:android:fonts 4、:android:shizuku 59、:engine:settings 155、:ui:design 217、:feature:settings 416 passed / 38 skipped（24 条缺 golden 参考 + 14 条 @Ignore）/ 0 failed、:tools:strings:test 90、:quality:scan 133、:ui:kit:compileAndroidMain SUCCESS。
-- 尚未取得结论（dal 在两次执行中因宿主机重启中断）：完整 :quality:test 与 :androidApp:compileSwitchDebugKotlin :androidApp:compilePreviewDebugKotlin。先查 dal:/tmp/p3v-*.log 与 ps -C java，再按 /tmp/opencode/p3queue.py 或 AGENTS 里的命令拆分阶段续跑；Dal SSH 频繁在 banner 前断连，必须重试循环，连接细节见 docs/handoff/PHASE3_HANDOFF.md §3。
-- 尚未做：360dp en/zh 截图与真机 smoke；未 dispatch GitHub Actions CI；未发布正式版。
+## Phase 3 当前真实状态（2026-12-30 实测）
+- 已提交代码：`2e0a4644`（108 文件，3.1 Shizuku、3.2 字体、3.3 Lucent/Claude 主题、3.4 SAF 私有存储、3.5 日志镜像；`store-ledger.json` 10 行翻 READ；`MODULE_OWNERS` 已登记 4 个新模块；`strings_phase3.xml` 中英各 80 键）。
+- `dal` 上已通过：`:android:storage` 5、`:android:diagnostics` 8、`:android:fonts` 4、`:android:shizuku` 59、`:engine:settings` 155、`:ui:design` 217、`:feature:settings` 416 passed / 38 skipped / 0 failed、`:tools:strings:test` 90、`:quality:scan` 133、`:ui:kit:compileAndroidMain`。
+- GitHub CI 已取得结论：run `52788265777`（`main` @ `f7a8271ec`）**success** —— `:quality:test` 171/171、`:quality:secTest` 64/64、`compileAllTestSources`（desktop+JVM+Android）运行、双 flavor `compileDebugKotlin` 成功；run `52795326418`（`main` @ `00cfc172a`，fast lane）compile/apk/9 个 desktop 分片（7603 项）/android unit 2351/2351/detekt job 通过，但 **summary FAIL**。
+- **阻塞项**：① detekt ratchet **476 条新告警**（Phase 3 代码在 `dal` 从未跑 detekt；274 MagicNumber、99 MaxLineLength、28 ReturnCount、14 CyclomaticComplexMethod、10 WildcardImport、9 LongParameterList、9 LongMethod、9 TooGenericExceptionCaught、6 ComplexCondition、6 LoopWithTooManyJumpStatements、5 TooManyFunctions、3 UseCheckOrError、2 ThrowsCount、1 NestedBlockDepth、1 UnusedPrivateMember；57 文件，集中 `ApplicationThemes.kt` 92、`ShizukuSafetyOverlay.kt` 70、`ShizukuController.kt` 68、`AppFonts.kt` 44 等）——按仓库规则须修复，不得重新基线化或无故 `@Suppress`，可用 `native/tool/qa/detekt.sh --new-against origin/native/reboot` 本地复现；② `feature/updates` `UpdatesViewModelTest` 6 项因 `UpdateFakes.kt` 用上游 URL 失败，已在 `1683478a8` 修复，需复跑确认；③ 360dp en/zh 截图与真机 smoke 未做；未发布正式版。
+- 已修复：`f7a8271ec`（`ExportedSurface` 放行 `MANAGE_DOCUMENTS` DocumentsProvider，plan 16 CR16-20，快照与植入测试同步）、`00cfc172a`（`ManifestHardeningTest` 组件数 15、`B-CLGW-168` rebind 加 `SO_REUSEADDR`）、`1683478a8`（`UpdateFakes` URL）。
 
 ## 你的执行顺序
-1. 核对 git 状态、分支与 dal 上 p3v-* 日志；若队列仍在运行则等待结果，若容器重启则按哈希校验后续跑 :quality:test 与两个 flavor 的 compileDebugKotlin。失败先修，不跳过门禁。
-2. 本地全绿后合并分支到统一主分支并推送（不 force push）；更新上述交接文档；显式 dispatch native-ci.yml 的 fast lane 做真实 CI 验证，读取报告结论而非只看任务颜色，回填实际链接与通过/失败/skip 数到 docs/handoff/REPORT.md。
-3. CI 绿后按 docs/handoff/AGENT_BRIEF.md §437 起顺序推进 Phase 4（三消息通道）→ Phase 5（记忆/用量/过程卡/精确压缩）→ Phase 6（发布 hardening）→ Phase 7（最终验收）。每个 Phase 一次只做一个完整产品切片（引擎→UI→持久化/删除→中英 strings→测试→CI），按 REPORT.md 的 §11 格式追加真实结果；遇到 Owner 决策项（发布、签名、默认分支切换、上游 workflow 改动、设备资源）时停止并汇报，不擅自发布或改旧仓库。
-4. 每完成一个可交付切片就提交并推送到主分支（带 [skip ci] 与 Change-Class: feature），保持交接文档与 REPORT.md 同步。
+1. 在 `main` 上清理 detekt 476 条新告警（先机械类：MagicNumber 提取常量、MaxLineLength 换行、WildcardImport、UseCheckOrError；再重构 `ShizukuSafetyOverlay.show`、`ShizukuController`、`ShizukuCommandService`、`ShizukuCommandPolicy`、`AppFonts` 的复杂度/返回数/参数数/异常类型），不得重新基线化、不得无故 `@Suppress`；每批改完用 `native/tool/qa/detekt.sh --new-against origin/native/reboot <modules>` 复核为 0，再提交。
+2. 复跑 fast lane（`gh workflow run native-ci.yml --ref main -f lane=fast -f base=native/reboot -f android_unit=true -f runner=github`），读 `report-custom`/summary 结论确认全绿（含 `UpdatesViewModelTest` 6 项已随 `1683478a8` 通过）；回填真实链接与通过/失败/skip 数到 `docs/handoff/REPORT.md`。
+3. 全绿后按 Owner 确认把 `native/reboot` 快进到 `main`、切换默认分支（未确认前不动）；随后按 `docs/handoff/AGENT_BRIEF.md` §437 起顺序推进 Phase 4 → 5 → 6 → 7，每个 Phase 一个完整产品切片（引擎→UI→持久化/删除→中英 strings→测试→CI），按 REPORT.md §11 格式追加真实结果；遇 Owner 决策项（发布、签名、默认分支切换、设备资源）停止并汇报，不擅自发布或改旧仓库。
+4. 每完成一个可交付切片就提交并推送到 `main`（带 `[skip ci]` 与 Change-Class），保持交接文档与 REPORT.md 同步；推送前跑 `bash native/tool/scan_push.sh --push origin main`。
 
 ## 汇报要求
 只写实际执行的命令、实际输出与实际链接；不要用“应该”“大概”“已经通过”描述未跑的测试或未拿到的 CI。未通过或未完成时如实写进行中/未执行。
