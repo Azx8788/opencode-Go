@@ -133,6 +133,15 @@ object ExportedSurface {
     private val systemOnlyPermissions =
         setOf("android.permission.BIND_QUICK_SETTINGS_TILE", "android.permission.BIND_JOB_SERVICE", "android.permission.DUMP")
 
+    /**
+     * The one exported provider the product needs (plan 16 §1.8.1, CR16-20): a SAF `DocumentsProvider` behind the
+     * system-only `MANAGE_DOCUMENTS` permission, with the filter that lets the system documents UI find it. The
+     * permission is held by the system documents UI alone, so no other app can reach the provider; anything else
+     * exported stays a `SURFACE-PROVIDER` finding.
+     */
+    private const val DOCUMENTS_PERMISSION = "android.permission.MANAGE_DOCUMENTS"
+    private const val DOCUMENTS_ACTION = "android.content.action.DOCUMENTS_PROVIDER"
+
     private fun short(name: String) = if (name.startsWith("$PKG.")) name.removePrefix(PKG) else name
 
     /** One sorted, canonical line per component. */
@@ -180,9 +189,14 @@ object ExportedSurface {
                     val actions = c.children().filter { it.tag() == "intent-filter" }.flatMap { f -> f.children().filter { it.tag() == "action" }.map { it.attrs()["android:name"] } }
                     val widget = c.tag() == "receiver" && actions.isNotEmpty() && actions.all { it == "android.appwidget.action.APPWIDGET_UPDATE" }
                     val guarded = a["android:permission"] in systemOnlyPermissions
+                    val documentsProvider =
+                        c.tag() == "provider" &&
+                            a["android:permission"] == DOCUMENTS_PERMISSION &&
+                            a["android:grantUriPermissions"] == "true" &&
+                            DOCUMENTS_ACTION in actions
                     when {
-                        c.tag() == "provider" -> out += Finding("SURFACE-PROVIDER", "$name: a provider is never exported")
-                        name in exportedByName || widget || guarded -> Unit
+                        c.tag() == "provider" && !documentsProvider -> out += Finding("SURFACE-PROVIDER", "$name: a provider is never exported")
+                        c.tag() == "provider" || name in exportedByName || widget || guarded -> Unit
                         else -> out += Finding("SURFACE-EXPORTED", "$name is exported but is not in plan 16 §1.8.1's exported list")
                     }
                 }

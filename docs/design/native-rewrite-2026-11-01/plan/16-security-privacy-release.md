@@ -104,6 +104,7 @@ Decision needed: yes, one — D16-1 (which analytics service, if any), best answ
 | CR16-17 | 10 C10-14 / §15.2 (camera FileProvider root) | 16's first draft allowed two roots and said "never `files-path`". | Accepted: three roots (§1.8.3); `FileProviderPathsTest` and B-SEC-195 name the camera root. | Resolved here. |
 | CR16-18 | ADR §6.1 (`:ui:kit-content` may not depend on `:core:security`) | `KitWebPreview` cannot call `ExternalLinkPolicy` directly. | The kit link API in `:ui:kit` gains an origin: `KitLinks.open(uri, origin: KitLinkOrigin)`; `:ui:shell`'s root implementation maps `KitLinkOrigin` to the policy's origins (§1.1). No ADR change. | As stated. |
 | CR16-19 | 14 §4.4 `QaHooks` | Needs the two overrides of N16-D13. | Add `val updateFeed: QaUpdateFeed? = null` (`feedUrl`, `assetPrefix`, `expectedPublicSigner`) and `val analyticsEndpoint: String? = null`; both read only in `stableQa`. `updateFeed` supersedes 14's `updateFeedUrl`. | As stated. |
+| CR16-20 | §1.8.1 exported surface ("a provider is never exported"; merged libraries must be `exported="false"`) | The Phase 3.4 SAF `DocumentsProvider` (migration brief §3.4) must be `exported="true"` with a `DOCUMENTS_PROVIDER` filter or the system documents UI cannot see it; the manifest-level `SURFACE-PROVIDER` invariant failed on it. | Allow exactly one exported provider shape: `exported="true"`, `grantUriPermissions="true"`, `permission="android.permission.MANAGE_DOCUMENTS"` (system-only) and the `DOCUMENTS_PROVIDER` filter; its canonical line joins `config/sec/exported-surface.txt`; planted tests keep every other exported provider failing. | As stated (Phase 3.4). |
 
 ### 0.4 What this section does not decide
 
@@ -427,6 +428,7 @@ components the manifest merger adds (last rows of the table), so the first run i
 | `.WidgetRouteActivity`, `.WidgetOverlayActivity` | **no** | — | — |
 | services (`BuiltinServerService`, `SetupService`, `BackgroundConnectionService`, `TermuxResultService`, `LocalPdfService`) | **no** | `LocalPdfService` is `isolatedProcess` | — |
 | `androidx.core.content.FileProvider` (`${applicationId}.localfiles`) | no, `grantUriPermissions="true"` | §1.8.3 | read a granted URI only |
+| `.InternalStorageProvider` (`io.github.eslamasabry.oc.android.storage.InternalStorageProvider`) | yes (CR16-20) | `android.permission.MANAGE_DOCUMENTS` (system documents UI only), `grantUriPermissions="true"`, `android.content.action.DOCUMENTS_PROVIDER` filter | the system picker reads and writes the app's private files through a tree URI the person granted; canonical, symlink and sibling-prefix checks live in `InternalStorageProvider` |
 | merged: `androidx.work.impl.background.systemjob.SystemJobService` | yes (library default) | `android.permission.BIND_JOB_SERVICE` | only the system binds |
 | merged: `androidx.work.impl.diagnostics.DiagnosticsReceiver` | yes (library default) | `android.permission.DUMP` | only shell/system; prints WorkManager state (ids and tags only, K-SEC-5) |
 | merged: `androidx.profileinstaller.ProfileInstallReceiver` | yes (library default) | `android.permission.DUMP` | only shell/system; installs the baseline profile |

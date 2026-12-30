@@ -8,6 +8,8 @@ activity .WidgetRouteActivity exported=false
 activity .graph.FactsBookConfirmActivity exported=false
 activity .graph.ScheduleOpenActivity exported=unset
 provider androidx.core.content.FileProvider exported=false grantUriPermissions=true
+# CR16-20: the SAF DocumentsProvider behind the system-only MANAGE_DOCUMENTS permission (Phase 3.4).
+provider io.github.eslamasabry.oc.android.storage.InternalStorageProvider exported=true permission=android.permission.MANAGE_DOCUMENTS grantUriPermissions=true filter(action=name:android.content.action.DOCUMENTS_PROVIDER)
 receiver .CodingActionReceiver exported=false
 receiver .LivePauseReceiver exported=false
 receiver .StatusActionReceiver exported=false
