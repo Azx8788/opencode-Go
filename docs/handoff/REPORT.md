@@ -238,7 +238,7 @@
 - 风险/未决：detekt 476 条新告警需清理后才能取得全绿 fast lane；截图与真机证据未做；golden 参考图缺失仍按既有基线风险处理。
 - 证据：`dal:/tmp/p3v-kit.log`、`/tmp/p3u-diagnostics.log`、`/tmp/p3r-settings.log`、`/tmp/p3p-strings.log`、`/tmp/p3o-scan.log`；CI 链接见上；详见 `docs/handoff/PHASE3_HANDOFF.md` §2。
 
-## Phase 3 后续 — detekt 债务清零（2027-01-01，本地已验证，已提交 `ea6e7fa7e`，待推送与 CI 复跑）
+## Phase 3 后续 — detekt 债务清零与 fast lane 全绿（2027-01-01）
 
 - 背景：`52795326418`（`main` @ `00cfc172a`）summary FAIL 的 detekt ratchet **476 条新告警**（`--new-against origin/native/reboot`，签名 ratchet）。按仓库规则**未重新基线化、未新增无故 `@Suppress`**，全部通过修代码/拆分模块清理。
 - 本地工具链已补齐：JDK 17/21（`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`）、Android SDK `/root/android-sdk`（`platform-tools`、`platforms;android-37.1`、`platforms;android-36`、`build-tools;37.0.0`）、`native/local.properties`（git 忽略）、`bash tools/vendor/fetch.sh`；移走损坏的 `/root/.gradle/init.gradle` 到 `/root/.gradle-backup/init.gradle.sandbox-bak`；`/root/.gradle/gradle.properties` 设 `org.gradle.jvmargs=-Xmx5g`、`org.gradle.workers.max=2`、`kotlin.compiler.execution.strategy=in-process`、`oc.test.forks=1`。
@@ -248,7 +248,20 @@
   - `:ui:kit` 5 → 0：`KitThemeFonts.kt`（字体经 `LocalKitThemeFonts` 注入，避免主题入口参数膨胀）、`KitThemeResolve.kt`（主题解析/提供器分组）、`KitTheme` 瘦身；`KitTaskMark.drawMiniMark` 按状态拆分。
   - `:feature:settings` 9 → 0：`SettingsPresenterPorts` 收敛 21 个可选端口并迁移全部调用点；`PreferenceChangeMapping.kt` 拆分 `PreferenceMapping.change`；`AppearanceBodyControls.kt`/`AppearanceHelpers.kt` 拆分外观页；`AppThemeScreen`、`ReportProblemPage`、`AppFontsScreen` 按职责拆分。
   - 其余模块清零：`:ui:design`（`ApplicationThemes` 抽出 92 个 Palette 常量）、`:engine:settings`（拆出 `AppFontsCodec`）、`:android:diagnostics`（拆出 `LogFileSink.kt`）、`:android:fonts`、`:android:storage`（拆出 `DocumentPaths.kt`）、`:androidApp`（`AndroidAppFonts` 拆为 `FontFamilies`/`FontImportRun`/`FontDocuments`）、`:ui:shell`（`ShellDisplay` 合并 `ShellFonts`）、`:quality`、`:tools:strings`。
-- 状态：本地 detekt 已清零；Gradle 编译与核心测试复跑、提交推送 `main` 与新 CI fast lane 待完成（本段将在复跑后回填真实结论与链接）。
+- 推送与复跑（2027-01-01，全部 `workflow_dispatch`，均在 `Azx8788/opencode-Go`）：
+  - `53101185941`（`main` @ `3e0f571b02`，fast lane）：**failure** —— `ea6e7fa7e1` 把 `SettingsPresenterPorts` 放进 `...settings.presentation` 时漏加 import，19 个端口测试文件 21 处 `Unresolved reference 'SettingsPresenterPorts'`，`compile`（`compileAndroidMain`）失败（detekt 与其它 job 通过）。已在 `913ce194d4` 修复。
+  - `53104676188`（`main` @ `cecfd4f724`，fast lane）：**failure** —— 为清 K1（features arrange kit parts only）违例，`cecfd4f724` 把 Appearance 的 Accent 行 token→Color 转换移入 kit（新增 `kitThemeAccent`/`kitAccentSwatches`），但 `accentWords` 是 `@Composable`，函数引用 `::accentWords` 不能作为普通 `(String) -> String` 传入，`compileAndroidMain` 报 `Inapplicable candidate(s): fun accentWords(id: String)`（`AppearanceBodyControls.kt:356`）。已在 `9f821ab5ae` 修复。
+  - `53106273941`（`main` @ `9f821ab5ae`，fast lane）：**所有 job 通过、summary FAIL** —— 唯一原因 detekt ratchet `:ui:kit` **1 条新告警**（`MaxLineLength`）：`kitAccentSwatches` 加 `@Composable` 后签名行 124 字符（限 120），签名 ratchet 记为模块新增。已在 `6ee8071765`（参数逐行换行）修复；本地 `native/tool/qa/detekt.sh :ui:kit --new-against origin/native/reboot` 复现 `new 1` → 修复后 `new 0`。
+  - `53108702909`（`main` @ `6ee8071765`，fast lane）：**success（全绿，summary PASS）** —— `compile` ok；9 个 desktop 分片 **7630 run / 0 failed / 0 new**；`apk` ok（artifact `native-previewBenchmark-apk`，`androidApp-preview-benchmark.apk`，72 MB）；`android unit tests` **2351 run / 0 failing**；**detekt 0 new findings**（17 个模块，16589 old，ratchet by signature）；security suite executed；0 guards skipped。https://github.com/Azx8788/opencode-Go/actions/runs/53108702909
+- 本轮提交（`main` 已推送，均过 `native/tool/check_commits.sh` 与 `native/tool/scan_push.sh`，每个带 `[skip ci]` 与 `Change-Class`）：
+  - `ea6e7fa7e1` `refactor(quality): clear all 476 new detekt findings`（见上）。
+  - `2599a47f01` `docs(handoff): record the local detekt cleanup commit`、`3e0f571b02` `docs(handoff): record main merge, CI results and detekt debt`（纯文档）。
+  - `bdb07424b6` `fix(diagnostics): stop a duplicate public replay and a dated test`：`B-LOG-408` 公开日志重复回放（改回“仅在 sink 刚建空文件、`sink.written == 0` 时回放”，修复 `probePublic` 二次拷贝），`B-LOG-402` 夹具写死 `app-2027-01-01.log` 与当天日志同名、裁剪后又被首次写入重建（两处夹具日期改由注入 `Clock` 派生）。
+  - `913ce194d4` `test(settings): import SettingsPresenterPorts in the port tests`：19 个端口测试文件补 `import ...settings.presentation.SettingsPresenterPorts`。
+  - `cecfd4f724` `fix(settings): let the kit build the appearance accent row's colours`：按 `Argb` 契约（"the kit turns it into a Compose `Color`"）把 `AppearanceBodyControls.kt` 的 `androidx.compose.ui.graphics.Color`/`Accents`/`Packs`/`withPartner` 依赖移出，kit 新增 `kitThemeAccent`/`kitAccentSwatches`，feature 只传 `PackId`。
+  - `9f821ab5ae` `fix(settings): make the kit accent-row helper composable`：`kitAccentSwatches` 标 `@Composable`、`labelFor: @Composable (String) -> String`，调用点由函数引用改 lambda。
+  - `6ee8071765` `fix(kit): keep kitAccentSwatches' signature within the limit`：签名参数逐行换行，`MaxLineLength` 归零。
+- 状态：detekt 债务清零并已推送 `main`；**fast lane 全绿 `53108702909`**（compile / desktop 7630 / apk / android 2351 / detekt 0 new / security executed / summary PASS）。`native/reboot` 快进到 `main` 与默认分支切换仍待 Owner 确认；360dp en/zh 截图、真机 smoke 与正式发布均未执行。
 
 ## 分支合并与单一主分支要求（Owner，2026-12-30）
 
