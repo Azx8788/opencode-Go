@@ -33,13 +33,15 @@ import kotlin.test.assertNull
 class GlassLookSettingsTest {
     private fun TestScope.presenter(prefs: PersonalPrefs, choices: FakeChoices = FakeChoices(prefs), facts: io.github.eslamasabry.oc.feature.settings.presentation.SettingsFacts = phoneFacts()) =
         SettingsPresenter(
-            scope = backgroundScope,
-            facts = MutableStateFlow(facts),
-            choices = choices,
-            openers = RecordingOpeners(),
-            analytics = FakeAnalytics(),
-            notifications = FakeNotifications(),
-            updates = FakeUpdates(UpdateFacts(current = "3.0.0", build = "10001")),
+                scope = backgroundScope,
+                facts = MutableStateFlow(facts),
+                choices = choices,
+                openers = RecordingOpeners(),
+                ports = SettingsPresenterPorts(
+                    analytics = FakeAnalytics(),
+                    notifications = FakeNotifications(),
+                    updates = FakeUpdates(UpdateFacts(current = "3.0.0", build = "10001")),
+            ),
         )
 
     @Test

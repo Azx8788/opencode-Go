@@ -53,7 +53,17 @@ class SettingsScreenUiTest {
                 val scope = rememberCoroutineScope()
                 val p =
                     remember {
-                        SettingsPresenter(scope, facts, choices, openers, analytics, notifications = notifications, updates = updates)
+                        SettingsPresenter(
+                scope,
+                facts,
+                choices,
+                openers,
+                ports = SettingsPresenterPorts(
+                    analytics = analytics,
+                    notifications = notifications,
+                    updates = updates,
+            ),
+        )
                             .also { presenter = it }
                     }
                 val state by p.state.collectAsState()

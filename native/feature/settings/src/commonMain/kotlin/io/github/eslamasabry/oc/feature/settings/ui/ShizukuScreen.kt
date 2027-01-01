@@ -36,7 +36,11 @@ internal fun ShizukuScreen(ui: ShizukuUi, actions: ShizukuActions) {
     }) {
         Column(Modifier.verticalScroll(kitPageScrollState())) {
             val status = ui.status
-            KitSwitchRow(stringResource(Res.string.shizukuEnable), checked = status.enabled, onCheckedChange = actions::enable)
+            KitSwitchRow(
+            stringResource(Res.string.shizukuEnable),
+            checked = status.enabled,
+            onCheckedChange = actions::enable,
+        )
             KitGroupNote(stringResource(Res.string.shizukuExplain))
             val message = when (status.access) {
                 ShizukuAccess.Unknown -> Res.string.shizukuUnknown
@@ -47,12 +51,21 @@ internal fun ShizukuScreen(ui: ShizukuUi, actions: ShizukuActions) {
                 ShizukuAccess.Unconfirmed -> Res.string.shizukuUnconfirmed
             }
             KitGroupNote(stringResource(message))
-            KitGroupNote(stringResource(if (status.overlayAllowed) Res.string.shizukuOverlayOn else Res.string.shizukuOverlayOff))
+            val overlayLabel = if (status.overlayAllowed) Res.string.shizukuOverlayOn else Res.string.shizukuOverlayOff
+        KitGroupNote(stringResource(overlayLabel))
             if (ui.failed) KitNotice(stringResource(Res.string.shizukuFailed))
             if (status.enabled && status.access in setOf(ShizukuAccess.Denied, ShizukuAccess.Unconfirmed)) {
-                KitButton(label = stringResource(Res.string.shizukuRequest), role = KitButtonRole.Primary, onClick = actions::request)
+                KitButton(
+            label = stringResource(Res.string.shizukuRequest),
+            role = KitButtonRole.Primary,
+            onClick = actions::request,
+        )
             }
-            KitButton(label = stringResource(Res.string.shizukuRefresh), role = KitButtonRole.Secondary, onClick = actions::refresh)
+            KitButton(
+            label = stringResource(Res.string.shizukuRefresh),
+            role = KitButtonRole.Secondary,
+            onClick = actions::refresh,
+        )
         }
     }
 }

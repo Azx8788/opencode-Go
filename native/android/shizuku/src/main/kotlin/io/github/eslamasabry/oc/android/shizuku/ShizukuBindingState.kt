@@ -36,14 +36,15 @@ internal class ShizukuBindingState<T>(
 
     @Synchronized fun connected(expected: Long, service: T, instance: String, uid: Int): Boolean {
         if (!pending(expected)) return false
-        if (instance.isBlank() || uid !in setOf(0, 2000)) {
+        val valid = instance.isNotBlank() && uid in ALLOWED_UIDS
+        if (valid) {
+            ready = Ready(service, instance, uid)
+            phase = "connected"
+            reason = null
+        } else {
             fail(expected, "handshake_invalid")
-            return false
         }
-        ready = Ready(service, instance, uid)
-        phase = "connected"
-        reason = null
-        return true
+        return valid
     }
 
     @Synchronized fun fail(expected: Long, why: String): Boolean {
@@ -60,10 +61,10 @@ internal class ShizukuBindingState<T>(
     }
 
     @Synchronized fun remainingMs(expected: Long): Long? {
-        if (epoch != expected || phase !in setOf("connecting", "verifying")) return null
+        if (epoch != expected || phase !in ACTIVE_PHASES) return null
         expire(expected)
-        if (epoch != expected || phase !in setOf("connecting", "verifying")) return null
-        return (deadline - now()).coerceAtLeast(1)
+        val active = epoch == expected && phase in ACTIVE_PHASES
+        return if (active) (deadline - now()).coerceAtLeast(1) else null
     }
 
     @Synchronized fun reset(why: String? = null) {
@@ -75,6 +76,11 @@ internal class ShizukuBindingState<T>(
 
     private fun pending(expected: Long): Boolean {
         expire(expected)
-        return epoch == expected && phase in setOf("connecting", "verifying")
+        return epoch == expected && phase in ACTIVE_PHASES
+    }
+
+    companion object {
+        private val ACTIVE_PHASES = setOf("connecting", "verifying")
+        private val ALLOWED_UIDS = setOf(0, 2000)
     }
 }

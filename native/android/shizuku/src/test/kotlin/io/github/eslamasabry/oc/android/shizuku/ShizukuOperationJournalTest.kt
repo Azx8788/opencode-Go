@@ -1,7 +1,11 @@
 package io.github.eslamasabry.oc.android.shizuku
 
 import org.json.JSONObject
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -20,8 +24,12 @@ class ShizukuOperationJournalTest {
         assertTrue(value.admit("op", owner, fingerprint))
         assertFalse(value.admit("op", owner, fingerprint))
         assertEquals("queued", value.lookup("op", owner, fingerprint)!!.getString("state"))
-        assertThrows(IllegalStateException::class.java) { value.admit("op", owner, ShizukuProtocol.fingerprint("getprop", null)) }
-        assertThrows(IllegalStateException::class.java) { value.admit("op", owner.copy(sessionId = "ses2"), fingerprint) }
+        assertThrows(IllegalStateException::class.java) {
+            value.admit("op", owner, ShizukuProtocol.fingerprint("getprop", null))
+        }
+        assertThrows(IllegalStateException::class.java) {
+            value.admit("op", owner.copy(sessionId = "ses2"), fingerprint)
+        }
         assertThrows(IllegalStateException::class.java) { value.get("op", owner.copy(directory = "/other")) }
     }
 
@@ -53,9 +61,9 @@ class ShizukuOperationJournalTest {
             val value = journal(directory)
             value.admit("op", owner, fingerprint)
             value.waiting("op")
-            value.failBeforeDispatch("op", reason)
+            value.mutations.failBeforeDispatch("op", reason)
             value.cancel("op", owner) // Late tool interruption must not relabel a decision.
-            value.failBeforeDispatch("op", "instance_changed")
+            value.mutations.failBeforeDispatch("op", "instance_changed")
             val restored = journal(directory)
             val result = restored.get("op", owner)!!
             assertEquals("denied", result.getString("state"))
@@ -73,7 +81,7 @@ class ShizukuOperationJournalTest {
         value.admit("op", owner, fingerprint)
         assertEquals("not_dispatched", value.get("op", owner)!!.getString("executionStage"))
         value.dispatch("op", "service", 2000)
-        value.uncertain("op", "service_call_timeout")
+        value.mutations.uncertain("op", "service_call_timeout")
         val result = value.get("op", owner)!!
         assertEquals("unknown", result.getString("state"))
         assertEquals("dispatched", result.getString("executionStage"))
@@ -99,7 +107,7 @@ class ShizukuOperationJournalTest {
         val value = journal(temporary.newFolder())
         value.admit("op", owner, fingerprint)
         value.dispatch("op", "service", 2000)
-        value.uncertain("op", "binder_died")
+        value.mutations.uncertain("op", "binder_died")
         assertThrows(IllegalStateException::class.java) { value.finish("op", "other", 0, response("op", "other", 0)) }
         assertThrows(IllegalStateException::class.java) { value.finish("op", "service", 2000, response("another")) }
         value.finish("op", "service", 2000, response("op"))

@@ -89,10 +89,12 @@ class S8PolishSettingsTest {
                 facts = MutableStateFlow(phoneFacts()),
                 choices = FakeChoices(PersonalPrefs()),
                 openers = RecordingOpeners(),
-                analytics = FakeAnalytics(),
-                notifications = FakeNotifications(),
-                updates = FakeUpdates(UpdateFacts(current = "3.0.0", build = "10001")),
-            )
+                ports = SettingsPresenterPorts(
+                    analytics = FakeAnalytics(),
+                    notifications = FakeNotifications(),
+                    updates = FakeUpdates(UpdateFacts(current = "3.0.0", build = "10001")),
+            ),
+        )
         runCurrent()
         p.onOpen(SettingsPage.Appearance); runCurrent()
         p.onAppearanceQuestion(AppearanceQuestion.Theme); runCurrent()

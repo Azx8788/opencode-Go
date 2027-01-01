@@ -1,6 +1,8 @@
 package io.github.eslamasabry.oc.android.shizuku
 
 import android.app.Application
+import android.content.pm.PackageManager
+import android.os.RemoteException
 import io.github.eslamasabry.oc.core.common.AppCoroutineScope
 import io.github.eslamasabry.oc.core.common.Failure
 import io.github.eslamasabry.oc.core.common.Outcome
@@ -19,8 +21,18 @@ internal inline fun <T> platformCall(block: () -> T): Result<T> = try {
     Result.success(block())
 } catch (cancelled: CancellationException) {
     throw cancelled
-} catch (failure: Exception) {
-    Result.failure(failure)
+} catch (refused: SecurityException) {
+    Result.failure(refused)
+} catch (denied: IllegalArgumentException) {
+    Result.failure(denied)
+} catch (state: IllegalStateException) {
+    Result.failure(state)
+} catch (remote: RemoteException) {
+    Result.failure(remote)
+} catch (missing: PackageManager.NameNotFoundException) {
+    Result.failure(missing)
+} catch (unsupported: UnsupportedOperationException) {
+    Result.failure(unsupported)
 }
 
 public class AndroidShizuku(app: Application, appScope: AppCoroutineScope) : ShizukuPort {

@@ -38,6 +38,6 @@ public interface AppFontsPort {
     /** Chooses the chat-only font: [AppFontsState.CHAT_SAME_AS_APP], a preset or an imported id. */
     public suspend fun selectChat(choice: String): Outcome<Unit>
 
-    /** Removes an imported font; the active selection falls back to the default (or same as app) when it was removed. */
+    /** Removes an imported font; the active selection falls back to the default (or same as app). */
     public suspend fun remove(id: String): Outcome<Unit>
 }

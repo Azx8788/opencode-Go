@@ -2,6 +2,7 @@ package io.github.eslamasabry.oc.engine.settings.prefs
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -59,120 +60,212 @@ public data class AppFontsState(
         public const val CHAT_SAME_AS_APP: String = "app"
         public val PRESETS: Set<String> = setOf("defaultFont", "serif", "monospace")
         public val EXTENSIONS: Set<String> = setOf("ttf", "otf", "ttc")
+        private const val MAX_NAME_CHARS = 255
         private val ID = Regex("^[a-f0-9]{32}$")
 
         public fun validId(id: String): Boolean = ID.matches(id)
 
         public fun validName(name: String): Boolean {
             val trimmed = name.trim()
-            return trimmed.isNotEmpty() && name.length <= 255
+            return trimmed.isNotEmpty() && name.length <= MAX_NAME_CHARS
         }
 
         public fun validEntry(id: String?, name: String?): AppFontEntry? =
-            if (id != null && name != null && validId(id) && validName(name)) AppFontEntry(id, name) else null
-
-        public fun decode(raw: String?, legacyChatFont: String? = null): AppFontsState {
-            if (raw == null) return decodeLegacy(legacyChatFont)
-            val data = parseObject(raw, MAX_RECORD_CHARS) ?: return AppFontsState()
-            val seen = LinkedHashSet<String>()
-            val fonts = mutableListOf<AppFontEntry>()
-            val list = data["fonts"] as? JsonArray
-            if (list != null) {
-                for (item in list) {
-                    val record = item as? JsonObject ?: continue
-                    val id = (record["id"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-                    val name = (record["name"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-                    val entry = validEntry(id, name) ?: continue
-                    if (seen.add(entry.id)) fonts += entry
-                    if (fonts.size == MAX_FONTS) break
-                }
+            when {
+                id == null || name == null -> null
+                validId(id) && validName(name) -> AppFontEntry(id, name)
+                else -> null
             }
-            val selectedRaw = (data["selected"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-            val selected =
-                if (selectedRaw != null && (selectedRaw in PRESETS || selectedRaw in seen)) selectedRaw
-                else DEFAULT_SELECTED
-            val chatRaw = (data["chatSelected"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-            val chatSelected =
-                if (chatRaw != null && (chatRaw == CHAT_SAME_AS_APP || chatRaw in PRESETS || chatRaw in seen)) chatRaw
-                else CHAT_SAME_AS_APP
-            return AppFontsState(selected, fonts.toList(), chatSelected)
+
+        public fun decode(raw: String?, legacyChatFont: String? = null): AppFontsState =
+            AppFontsCodec.decode(raw, legacyChatFont)
+    }
+}
+
+/** Reading the stored `oc.appFonts` / legacy `oc.chatFont` JSON records. */
+internal object AppFontsCodec {
+    fun decode(raw: String?, legacyChatFont: String?): AppFontsState =
+        when (raw) {
+            null -> decodeLegacy(legacyChatFont)
+            else -> parseObject(raw, AppFontsState.MAX_RECORD_CHARS)?.let(::decodeCurrent) ?: AppFontsState()
         }
 
-        private fun decodeLegacy(raw: String?): AppFontsState {
-            if (raw == null) return AppFontsState()
-            val data = parseObject(raw, MAX_RECORD_CHARS) ?: return AppFontsState()
-            val mode = (data["mode"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-            if (mode == "custom") {
-                val id = (data["id"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-                val name = (data["name"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-                val entry = validEntry(id, name) ?: return AppFontsState()
-                // The old single chat font becomes the chat-only selection; the app font stays default.
-                return AppFontsState(selected = DEFAULT_SELECTED, fonts = listOf(entry), chatSelected = entry.id)
-            }
-            return if (mode != null && mode in PRESETS) AppFontsState(chatSelected = mode) else AppFontsState()
-        }
+    private fun decodeCurrent(data: JsonObject): AppFontsState {
+        val fonts = readFonts(data["fonts"] as? JsonArray)
+        val known = fonts.mapTo(HashSet()) { it.id }
+        return AppFontsState(
+            selected = selection(data, "selected", known, AppFontsState.DEFAULT_SELECTED),
+            fonts = fonts,
+            chatSelected = selection(data, "chatSelected", known, AppFontsState.CHAT_SAME_AS_APP),
+        )
+    }
 
-        private fun parseObject(raw: String, maxChars: Int): JsonObject? {
-            if (raw.isEmpty() || raw.length > maxChars) return null
-            return try {
-                Json.parseToJsonElement(raw) as? JsonObject
-            } catch (_: IllegalArgumentException) {
-                null
+    private fun readFonts(list: JsonArray?): List<AppFontEntry> {
+        val seen = LinkedHashSet<String>()
+        val fonts = mutableListOf<AppFontEntry>()
+        list?.forEach { item ->
+            if (fonts.size < AppFontsState.MAX_FONTS) {
+                val entry = readFont(item)
+                if (entry != null && seen.add(entry.id)) fonts += entry
             }
+        }
+        return fonts
+    }
+
+    private fun readFont(item: JsonElement): AppFontEntry? {
+        val record = item as? JsonObject ?: return null
+        return AppFontsState.validEntry(stringField(record, "id"), stringField(record, "name"))
+    }
+
+    private fun stringField(data: JsonObject, key: String): String? =
+        (data[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+
+    private fun selection(data: JsonObject, key: String, known: Set<String>, fallback: String): String {
+        val value = stringField(data, key)
+        return if (value != null && admissible(value, key, known)) value else fallback
+    }
+
+    private fun admissible(value: String, key: String, known: Set<String>): Boolean =
+        value in AppFontsState.PRESETS || value in known ||
+            (key == "chatSelected" && value == AppFontsState.CHAT_SAME_AS_APP)
+
+    private fun decodeLegacy(raw: String?): AppFontsState =
+        raw?.let { parseObject(it, AppFontsState.MAX_RECORD_CHARS) }?.let { data ->
+            val mode = stringField(data, "mode")
+            when {
+                mode == "custom" -> legacyCustom(data)
+                mode != null && mode in AppFontsState.PRESETS -> AppFontsState(chatSelected = mode)
+                else -> AppFontsState()
+            }
+        } ?: AppFontsState()
+
+    private fun legacyCustom(data: JsonObject): AppFontsState {
+        val entry =
+            AppFontsState.validEntry(stringField(data, "id"), stringField(data, "name"))
+        // The old single chat font becomes the chat-only selection; the app font stays default.
+        return if (entry == null) {
+            AppFontsState()
+        } else {
+            AppFontsState(
+                selected = AppFontsState.DEFAULT_SELECTED,
+                fonts = listOf(entry),
+                chatSelected = entry.id,
+            )
+        }
+    }
+
+    private fun parseObject(raw: String, maxChars: Int): JsonObject? {
+        if (raw.isEmpty() || raw.length > maxChars) return null
+        return try {
+            Json.parseToJsonElement(raw) as? JsonObject
+        } catch (_: IllegalArgumentException) {
+            null
         }
     }
 }
 
 /** Phase 3.2: cheap SFNT bounds check (port of legacy `_hasFontTables`) before a renderer sees the bytes. */
 public object FontTableCheck {
+    private const val HEADER_BYTES = 12L
+    private const val U16_BYTES = 2L
+    private const val U32_BYTES = 4L
+    private const val TABLE_ENTRY_BYTES = 16L
+    private const val TABLE_OFFSET_FIELD = 8L
+    private const val TABLE_SIZE_FIELD = 12L
+    private const val HEAD_MAGIC_OFFSET = 12L
+    private const val BYTE_BITS = 8
+    private const val SHIFT_TWO_BYTES = BYTE_BITS * 2
+    private const val SHIFT_THREE_BYTES = BYTE_BITS * 3
+    private const val BYTE_MASK = 0xFF
+    private const val BYTE_MASK_LONG = 0xFFL
+    private const val FOURTH_BYTE = 3
     private const val TTCF = 0x74746366L
     private const val HEAD = 0x68656164L
     private const val CMAP = 0x636d6170L
     private const val MAXP = 0x6d617870L
+    private const val SFNT_V1 = 0x00010000L
+    private const val SFNT_OTTO = 0x4F54544FL
+    private const val SFNT_TRUE = 0x74727565L
+    private const val HEAD_SIZE = 54L
+    private const val HEAD_MAGIC = 0x5F0F3CF5L
+    private const val CMAP_SIZE = 4L
+    private const val MAXP_SIZE = 6L
 
     public fun hasFontTables(bytes: ByteArray): Boolean {
         val length = bytes.size.toLong()
-        if (length < 12) return false
-        fun u16(offset: Int): Int {
-            val at = offset.toLong()
-            if (at < 0 || at + 2 > length) return -1
-            return ((bytes[offset].toInt() and 0xFF) shl 8) or (bytes[offset + 1].toInt() and 0xFF)
+        val face = if (length < HEADER_BYTES) null else faceOffset(bytes, length)
+        return face != null && validFace(bytes, length, face)
+    }
+
+    private fun validFace(bytes: ByteArray, length: Long, face: Long): Boolean {
+        val tag = u32(bytes, face)
+        if (tag != SFNT_V1 && tag != SFNT_OTTO && tag != SFNT_TRUE) return false
+        val tables = u16(bytes, face + U16_BYTES * 2)
+        return tables >= 0 && tablesInBounds(bytes, length, face + HEADER_BYTES, tables)
+    }
+
+    /** Where the first font face starts: byte 0 for a single font, the TTC header's first offset otherwise. */
+    private fun faceOffset(bytes: ByteArray, length: Long): Long? {
+        if (u32(bytes, 0) != TTCF) return 0L
+        val count = u32(bytes, U32_BYTES * 2)
+        val face = u32(bytes, HEADER_BYTES)
+        val minimum = HEADER_BYTES + count * U32_BYTES
+        val validCount = count in 1..(length - HEADER_BYTES) / U32_BYTES
+        val validFace = face >= minimum && face <= length - HEADER_BYTES
+        return if (validCount && validFace) face else null
+    }
+
+    private fun tablesInBounds(bytes: ByteArray, length: Long, start: Long, tables: Int): Boolean {
+        if (tables > (length - start) / TABLE_ENTRY_BYTES) return false
+        val flags = TableFlags()
+        var ok = true
+        for (index in 0 until tables) {
+            val entry = start + TABLE_ENTRY_BYTES * index
+            val offset = u32(bytes, entry + TABLE_OFFSET_FIELD)
+            val size = u32(bytes, entry + TABLE_SIZE_FIELD)
+            if (inBounds(offset, size, length)) {
+                mark(flags, bytes, entry, offset, size)
+            } else {
+                ok = false
+            }
         }
-        fun u32(offset: Long): Long {
-            if (offset < 0 || offset + 4 > length) return -1
-            val i = offset.toInt()
-            return ((bytes[i].toLong() and 0xFF) shl 24) or
-                ((bytes[i + 1].toLong() and 0xFF) shl 16) or
-                ((bytes[i + 2].toLong() and 0xFF) shl 8) or
-                (bytes[i + 3].toLong() and 0xFF)
+        return ok && flags.complete()
+    }
+
+    private fun mark(flags: TableFlags, bytes: ByteArray, entry: Long, offset: Long, size: Long) {
+        when (u32(bytes, entry)) {
+            HEAD -> flags.head = size >= HEAD_SIZE && u32(bytes, offset + HEAD_MAGIC_OFFSET) == HEAD_MAGIC
+            CMAP -> flags.cmap = size >= CMAP_SIZE
+            MAXP -> flags.maxp = size >= MAXP_SIZE
         }
-        var face = 0L
-        if (u32(0) == TTCF) {
-            val count = u32(8)
-            if (count <= 0 || count > (length - 12) / 4) return false
-            face = u32(12)
-            if (face < 12 + count * 4 || face > length - 12) return false
-        }
-        val tag = u32(face)
-        if (tag != 0x00010000L && tag != 0x4F54544FL && tag != 0x74727565L) return false
-        val tables = u16((face + 4).toInt())
-        if (tables < 0) return false
-        val start = face + 12
-        if (tables > (length - start) / 16) return false
+    }
+
+    private fun inBounds(offset: Long, size: Long, length: Long): Boolean {
+        if (offset < 0 || size < 0) return false
+        return offset <= length && size <= length - offset
+    }
+
+    private fun u16(bytes: ByteArray, offset: Long): Int {
+        if (offset < 0 || offset + U16_BYTES > bytes.size.toLong()) return -1
+        val at = offset.toInt()
+        val high = (bytes[at].toInt() and BYTE_MASK) shl BYTE_BITS
+        return high or (bytes[at + 1].toInt() and BYTE_MASK)
+    }
+
+    private fun u32(bytes: ByteArray, offset: Long): Long {
+        if (offset < 0 || offset + U32_BYTES > bytes.size.toLong()) return -1
+        val at = offset.toInt()
+        return ((bytes[at].toLong() and BYTE_MASK_LONG) shl SHIFT_THREE_BYTES) or
+            ((bytes[at + 1].toLong() and BYTE_MASK_LONG) shl SHIFT_TWO_BYTES) or
+            ((bytes[at + 2].toLong() and BYTE_MASK_LONG) shl BYTE_BITS) or
+            (bytes[at + FOURTH_BYTE].toLong() and BYTE_MASK_LONG)
+    }
+
+    private class TableFlags {
         var head = false
         var cmap = false
         var maxp = false
-        for (i in 0 until tables) {
-            val entry = start + 16L * i
-            val offset = u32(entry + 8)
-            val size = u32(entry + 12)
-            if (offset < 0 || size < 0 || offset > length || size > length - offset) return false
-            when (u32(entry)) {
-                HEAD -> head = size >= 54 && u32(offset + 12) == 0x5F0F3CF5L
-                CMAP -> cmap = size >= 4
-                MAXP -> maxp = size >= 6
-            }
-        }
-        return head && cmap && maxp
+
+        fun complete(): Boolean = head && cmap && maxp
     }
 }

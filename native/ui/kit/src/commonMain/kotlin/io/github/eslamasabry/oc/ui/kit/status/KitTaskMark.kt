@@ -255,6 +255,8 @@ private fun KitMiniTaskMark(state: KitTaskState, progress: Float?, modifier: Mod
 private class MiniInks(val track: Color, val accent: Color, val attention: Color, val fail: Color, val onFail: Color, val quiet: Color, val onAttention: Color)
 
 /** The mini mark's art on a 12-unit grid (the prototype's `mini()` glyphs), scaled to the canvas. */
+private class MiniScale(val u: Float, val r: Float)
+
 private fun DrawScope.drawMiniMark(
     state: KitTaskState,
     known: Boolean,
@@ -264,62 +266,112 @@ private fun DrawScope.drawMiniMark(
     rtl: Boolean,
     stepLook: Boolean,
 ) {
-    val u = size.minDimension / MINI_GRID
-    val r = MINI_RING_R * u
-    val ring = Stroke(MINI_RING_W * u)
+    val s = MiniScale(size.minDimension / MINI_GRID, MINI_RING_R * (size.minDimension / MINI_GRID))
+    val ring = Stroke(MINI_RING_W * s.u)
     when (state) {
-        KitTaskState.NeedsYou -> {
-            if (!stepLook) {
-                drawCircle(inks.attention, MINI_DOT_R * u)
-            } else {
-                // Paused for the person: the amber disc to the ring's reach, two pause bars in the ground.
-                drawCircle(inks.attention, r + MINI_RING_W / 2f * u)
-                val w = MINI_RING_W * u
-                drawLine(inks.onAttention, Offset(PAUSE_LEFT * u, PAUSE_TOP * u), Offset(PAUSE_LEFT * u, (MINI_GRID - PAUSE_TOP) * u), w, StrokeCap.Round)
-                drawLine(inks.onAttention, Offset((MINI_GRID - PAUSE_LEFT) * u, PAUSE_TOP * u), Offset((MINI_GRID - PAUSE_LEFT) * u, (MINI_GRID - PAUSE_TOP) * u), w, StrokeCap.Round)
-            }
-        }
-        KitTaskState.Failed -> {
-            drawRoundRect(inks.fail, Offset(u, u), Size(size.width - 2 * u, size.height - 2 * u), CornerRadius(MINI_SQUARE_R * u))
-            val w = MINI_RING_W * u
-            drawLine(inks.onFail, Offset(4 * u, 4 * u), Offset(8 * u, 8 * u), w, StrokeCap.Round)
-            drawLine(inks.onFail, Offset(8 * u, 4 * u), Offset(4 * u, 8 * u), w, StrokeCap.Round)
-        }
-        KitTaskState.Working -> {
-            drawCircle(inks.track, r, style = ring)
-            val stroke = MINI_ARC_W * u
-            if (!known) {
-                drawCircle(
-                    inks.accent, r,
-                    style = Stroke(stroke, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(MINI_DASH * u, MINI_GAP * u))),
-                )
-            } else {
-                val sweep = FULL_TURN * arc()
-                val box = Size(2 * r, 2 * r)
-                val at = Offset(center.x - r, center.y - r)
-                if (rtl) scale(-1f, 1f) { drawArc(inks.accent, TWELVE_O_CLOCK, sweep, false, at, box, style = Stroke(stroke, cap = StrokeCap.Round)) }
-                else drawArc(inks.accent, TWELVE_O_CLOCK, sweep, false, at, box, style = Stroke(stroke, cap = StrokeCap.Round))
-            }
-        }
-        KitTaskState.Done -> {
-            if (stepLook) drawCircle(inks.accent.copy(alpha = STEP_DONE_ALPHA), r + MINI_RING_W / 2f * u)
-            else drawCircle(inks.accent, r, style = ring)
-            val t = check()
-            if (t > 0f) {
-                val tick = Path().apply {
-                    moveTo(3.9f * u, 6.2f * u)
-                    lineTo(5.4f * u, 7.7f * u)
-                    lineTo(8.2f * u, 4.5f * u)
-                }
-                val measure = PathMeasure().apply { setPath(tick, false) }
-                val drawn = Path()
-                measure.getSegment(0f, measure.length * t, drawn, true)
-                drawPath(drawn, inks.accent, style = Stroke(MINI_RING_W * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
-        }
-        KitTaskState.Waiting -> drawCircle(inks.track, r, style = ring)
-        KitTaskState.Stopped -> drawCircle(inks.quiet, r, style = ring)
+        KitTaskState.NeedsYou -> drawMiniNeedsYou(s, inks, stepLook)
+        KitTaskState.Failed -> drawMiniFailed(s, inks)
+        KitTaskState.Working -> drawMiniWorking(s, ring, { if (known) arc() else null }, inks, rtl)
+        KitTaskState.Done -> drawMiniDone(s, ring, check, inks, stepLook)
+        KitTaskState.Waiting -> drawCircle(inks.track, s.r, style = ring)
+        KitTaskState.Stopped -> drawCircle(inks.quiet, s.r, style = ring)
     }
+}
+
+private fun DrawScope.drawMiniNeedsYou(s: MiniScale, inks: MiniInks, stepLook: Boolean) {
+    if (!stepLook) {
+        drawCircle(inks.attention, MINI_DOT_R * s.u)
+        return
+    }
+    // Paused for the person: the amber disc to the ring's reach, two pause bars in the ground.
+    drawCircle(inks.attention, s.r + MINI_RING_W / 2f * s.u)
+    val w = MINI_RING_W * s.u
+    drawLine(
+        inks.onAttention,
+        Offset(PAUSE_LEFT * s.u, PAUSE_TOP * s.u),
+        Offset(PAUSE_LEFT * s.u, (MINI_GRID - PAUSE_TOP) * s.u),
+        w,
+        StrokeCap.Round,
+    )
+    drawLine(
+        inks.onAttention,
+        Offset((MINI_GRID - PAUSE_LEFT) * s.u, PAUSE_TOP * s.u),
+        Offset((MINI_GRID - PAUSE_LEFT) * s.u, (MINI_GRID - PAUSE_TOP) * s.u),
+        w,
+        StrokeCap.Round,
+    )
+}
+
+private fun DrawScope.drawMiniFailed(s: MiniScale, inks: MiniInks) {
+    val u = s.u
+    drawRoundRect(
+        inks.fail,
+        Offset(u, u),
+        Size(size.width - 2 * u, size.height - 2 * u),
+        CornerRadius(MINI_SQUARE_R * u),
+    )
+    val w = MINI_RING_W * u
+    drawLine(inks.onFail, Offset(4 * u, 4 * u), Offset(8 * u, 8 * u), w, StrokeCap.Round)
+    drawLine(inks.onFail, Offset(8 * u, 4 * u), Offset(4 * u, 8 * u), w, StrokeCap.Round)
+}
+
+private fun DrawScope.drawMiniWorking(
+    s: MiniScale,
+    ring: Stroke,
+    progress: () -> Float?,
+    inks: MiniInks,
+    rtl: Boolean,
+) {
+    val u = s.u
+    val r = s.r
+    drawCircle(inks.track, r, style = ring)
+    val stroke = MINI_ARC_W * u
+    val fraction = progress()
+    if (fraction == null) {
+        drawCircle(
+            inks.accent, r,
+            style = Stroke(
+                stroke,
+                cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(MINI_DASH * u, MINI_GAP * u)),
+            ),
+        )
+        return
+    }
+    val sweep = FULL_TURN * fraction
+    val box = Size(2 * r, 2 * r)
+    val at = Offset(center.x - r, center.y - r)
+    val arcStyle = Stroke(stroke, cap = StrokeCap.Round)
+    if (rtl) {
+        scale(-1f, 1f) {
+            drawArc(inks.accent, TWELVE_O_CLOCK, sweep, false, at, box, style = arcStyle)
+        }
+    } else {
+        drawArc(inks.accent, TWELVE_O_CLOCK, sweep, false, at, box, style = arcStyle)
+    }
+}
+
+private fun DrawScope.drawMiniDone(
+    s: MiniScale,
+    ring: Stroke,
+    check: () -> Float,
+    inks: MiniInks,
+    stepLook: Boolean,
+) {
+    val u = s.u
+    if (stepLook) drawCircle(inks.accent.copy(alpha = STEP_DONE_ALPHA), s.r + MINI_RING_W / 2f * u)
+    else drawCircle(inks.accent, s.r, style = ring)
+    val t = check()
+    if (t <= 0f) return
+    val tick = Path().apply {
+        moveTo(3.9f * u, 6.2f * u)
+        lineTo(5.4f * u, 7.7f * u)
+        lineTo(8.2f * u, 4.5f * u)
+    }
+    val measure = PathMeasure().apply { setPath(tick, false) }
+    val drawn = Path()
+    measure.getSegment(0f, measure.length * t, drawn, true)
+    drawPath(drawn, inks.accent, style = Stroke(MINI_RING_W * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 private const val MINI_GRID: Float = 12f // NV: the prototype's 12-unit glyph box

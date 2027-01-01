@@ -76,66 +76,85 @@ public fun AppFontsScreen(ui: AppFontsUi, vm: AppFontsViewModel, onBack: () -> U
         width = KitScreenWidth.Reading,
         edges = KitScreenEdges.Bleed,
     ) {
-        Column(
-            Modifier.fillMaxSize()
-                .verticalScroll(kitPageScrollState())
-                .padding(top = Space.S2.dp, bottom = Space.S6.dp),
-            verticalArrangement = Arrangement.spacedBy(Space.S3.dp),
-        ) {
-            KitGroupNote(stringResource(Res.string.appFontsIntro))
-            if (ui.paused) KitNotice(stringResource(Res.string.appFontsPaused))
-            KitGroupNote(stringResource(Res.string.appFontsPreview))
-            KitButton(
-                label = stringResource(Res.string.appFontsAdd),
-                enabled = KitEnabled.of(!ui.busy, null),
-                modifier = Modifier.testTag("app-fonts-add"),
-                onClick = vm::importFonts,
-            )
-            ui.notice?.let { notice ->
-                if (notice.added > 0) KitNotice(stringResource(Res.string.appFontsImported, notice.added.toString()))
-                notice.failures.firstOrNull()?.let { KitNotice(failureText(it)) }
-            }
-            ui.failed?.let { failure -> KitNotice(failureText(failure)) }
+        AppFontsBody(ui, vm)
+    }
+    AppFontsDeleteConfirm(ui, vm)
+}
 
-            FontSection(
+@Composable
+private fun AppFontsBody(ui: AppFontsUi, vm: AppFontsViewModel) {
+    Column(
+        Modifier.fillMaxSize()
+            .verticalScroll(kitPageScrollState())
+            .padding(top = Space.S2.dp, bottom = Space.S6.dp),
+        verticalArrangement = Arrangement.spacedBy(Space.S3.dp),
+    ) {
+        KitGroupNote(stringResource(Res.string.appFontsIntro))
+        if (ui.paused) KitNotice(stringResource(Res.string.appFontsPaused))
+        KitGroupNote(stringResource(Res.string.appFontsPreview))
+        KitButton(
+            label = stringResource(Res.string.appFontsAdd),
+            enabled = KitEnabled.of(!ui.busy, null),
+            modifier = Modifier.testTag("app-fonts-add"),
+            onClick = vm::importFonts,
+        )
+        ui.notice?.let { notice ->
+            if (notice.added > 0) KitNotice(stringResource(Res.string.appFontsImported, notice.added.toString()))
+            notice.failures.firstOrNull()?.let { KitNotice(failureText(it)) }
+        }
+        ui.failed?.let { failure -> KitNotice(failureText(failure)) }
+
+        FontSection(
+            FontSectionSpec(
                 title = stringResource(Res.string.appFontsAppSection),
                 selected = ui.library.selected,
                 entries = ui.library.fonts,
                 unavailable = ui.unavailable,
                 chat = false,
-                onSelect = vm::selectApp,
                 includeSameAsApp = false,
-            )
-            FontSection(
+            ),
+            vm::selectApp,
+        )
+        FontSection(
+            FontSectionSpec(
                 title = stringResource(Res.string.appFontsChatSection),
                 selected = ui.library.chatSelected,
                 entries = ui.library.fonts,
                 unavailable = ui.unavailable,
                 chat = true,
-                onSelect = vm::selectChat,
                 includeSameAsApp = true,
-            )
+            ),
+            vm::selectChat,
+        )
 
-            KitSectionLabel(stringResource(Res.string.appFontsManageSection))
-            if (ui.library.fonts.isEmpty()) {
-                KitGroupNote(stringResource(Res.string.appFontsEmpty))
-            } else {
-                KitRowGroup {
-                    ui.library.fonts.forEach { entry ->
-                        KitRow(
-                            title = entry.name,
-                            supporting =
-                                if (entry.id in ui.unavailable) stringResource(Res.string.appFontsUnavailable)
-                                else stringResource(Res.string.appFontsDeleteEntry),
-                            trailing = KitRowTrailing.Chevron,
-                            onClick = { vm.askDelete(entry) },
-                            onLongClick = { vm.askDelete(entry) },
-                        )
-                    }
-                }
+        AppFontsManage(ui, vm)
+    }
+}
+
+@Composable
+private fun AppFontsManage(ui: AppFontsUi, vm: AppFontsViewModel) {
+    KitSectionLabel(stringResource(Res.string.appFontsManageSection))
+    if (ui.library.fonts.isEmpty()) {
+        KitGroupNote(stringResource(Res.string.appFontsEmpty))
+    } else {
+        KitRowGroup {
+            ui.library.fonts.forEach { entry ->
+                KitRow(
+                    title = entry.name,
+                    supporting =
+                        if (entry.id in ui.unavailable) stringResource(Res.string.appFontsUnavailable)
+                        else stringResource(Res.string.appFontsDeleteEntry),
+                    trailing = KitRowTrailing.Chevron,
+                    onClick = { vm.askDelete(entry) },
+                    onLongClick = { vm.askDelete(entry) },
+                )
             }
         }
     }
+}
+
+@Composable
+private fun AppFontsDeleteConfirm(ui: AppFontsUi, vm: AppFontsViewModel) {
     KitConfirm(
         spec =
             ui.deleteCandidate?.let { entry ->
@@ -152,19 +171,25 @@ public fun AppFontsScreen(ui: AppFontsUi, vm: AppFontsViewModel, onBack: () -> U
     )
 }
 
+private data class FontSectionSpec(
+    val title: String,
+    val selected: String,
+    val entries: List<AppFontEntry>,
+    val unavailable: Set<String>,
+    val chat: Boolean,
+    val includeSameAsApp: Boolean,
+)
+
 @Composable
-private fun FontSection(
-    title: String,
-    selected: String,
-    entries: List<AppFontEntry>,
-    unavailable: Set<String>,
-    chat: Boolean,
-    includeSameAsApp: Boolean,
-    onSelect: (String) -> Unit,
-) {
+private fun FontSection(spec: FontSectionSpec, onSelect: (String) -> Unit) {
+    val title = spec.title
+    val selected = spec.selected
+    val entries = spec.entries
+    val unavailable = spec.unavailable
+    val chat = spec.chat
     KitSectionLabel(title)
     KitRowGroup {
-        if (includeSameAsApp) {
+        if (spec.includeSameAsApp) {
             ChoiceRow(
                 title = stringResource(Res.string.appFontsSameAsApp),
                 selected = selected == AppFontsState.CHAT_SAME_AS_APP,

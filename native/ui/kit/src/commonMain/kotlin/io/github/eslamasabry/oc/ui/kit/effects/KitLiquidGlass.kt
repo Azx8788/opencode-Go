@@ -514,7 +514,10 @@ internal fun kitLiquidPaneSpec(role: LiquidRole, flip: LiquidFlip, chosen: Boole
     val picture = kitLivePictureSpots()
     val look = kitGlassLook()
     val spec =
-        remember(roles, role, rtl, appearance.pack, appearance.accent, flip, chosen, keepRim, swell, picture, look, platform.liquidResolution) {
+        remember(
+        roles, role, rtl, appearance.pack, appearance.accent, flip, chosen,
+        keepRim, swell, picture, look, platform.liquidResolution,
+    ) {
             // The face carries its words itself (no plate): its tint is thickened for the theme's ink over the content
             // that ink lies over; over content of the other brightness the words flip to the other theme's ink and the
             // face to the other theme's face, which carries that ink there.

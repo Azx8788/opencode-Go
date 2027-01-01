@@ -164,7 +164,11 @@ internal fun ReportProblemPage(
     ) {
         KitSwap(sent?.code, alignment = Alignment.TopStart) { code ->
             Column(verticalArrangement = Arrangement.spacedBy(Space.S2.dp)) {
-                if (code == null) ReportForm(state.reportDescription, report, actions, state.logMirror) else ReportSent(code)
+                if (code == null) {
+            ReportForm(state.reportDescription, report, actions, state.logMirror)
+        } else {
+            ReportSent(code)
+        }
             }
         }
         IncludedSheet(report, actions)
@@ -279,77 +283,98 @@ private fun KeptOnPhone(report: ReportUi, actions: SettingsActions, logMirror: A
             copiedLabel = stringResource(Res.string.perfTraceCopied),
             text = { report.timingReport },
         )
-    if (report.errorsKept > 0) {
-        KitSectionLabel(
-            pluralStringResource(Res.plurals.reportProblemErrorsLabel, report.errorsKept, report.errorsKept)
-        )
-        // H4: what these errors are and what copying them is for; they are not part of the report.
-        KitGroupNote(stringResource(Res.string.reportKeptErrorsNote))
-        KitRow(
-            title = copyErrors.label,
-            leading = KitRowLeading.Glyph(KitIcons.copy),
-            modifier = Modifier.testTag("report-copy-errors"),
-            onClick = copyErrors.onClick,
-        )
-        KitRow(
-            title = stringResource(Res.string.reportKeptClearErrors),
-            leading = KitRowLeading.Glyph(KitIcons.delete),
-            modifier = Modifier.testTag("report-clear-errors"),
-            onClick = { actions.onClearErrors(true) },
-        )
-        if (report.clearFailed) {
-            KitText(
-                stringResource(Res.string.reportProblemClearFailed),
-                Modifier.padding(horizontal = LocalKitTokens.current.gutter.dp).testTag("report-clear-failed"),
-                role = TypeRole.Secondary,
-                tone = TextTone.Attention,
-                kind = KitTextKind.Frame,
-            )
-        }
-    }
-    if (report.timingReport.isNotBlank()) {
-        KitSectionLabel(stringResource(Res.string.perfTraceTitle))
-        KitRow(
-            title = copyTimings.label,
-            leading = KitRowLeading.Glyph(KitIcons.copy),
-            modifier = Modifier.testTag("report-copy-timings"),
-            onClick = copyTimings.onClick,
-        )
-        KitRow(
-            title = stringResource(Res.string.perfTraceClearTimings),
-            leading = KitRowLeading.Glyph(KitIcons.delete),
-            modifier = Modifier.testTag("report-clear-timings"),
-            onClick = actions::onClearTimings,
+    KeptErrors(report, actions, copyErrors.label) { copyErrors.onClick?.invoke() }
+    KeptTimings(report, actions, copyTimings.label) { copyTimings.onClick?.invoke() }
+    if (logMirror != null) KeptLogMirror(logMirror, actions)
+}
+
+@Composable
+private fun KeptErrors(
+    report: ReportUi,
+    actions: SettingsActions,
+    copyLabel: String,
+    onCopy: () -> Unit,
+) {
+    if (report.errorsKept <= 0) return
+    KitSectionLabel(
+        pluralStringResource(Res.plurals.reportProblemErrorsLabel, report.errorsKept, report.errorsKept)
+    )
+    // H4: what these errors are and what copying them is for; they are not part of the report.
+    KitGroupNote(stringResource(Res.string.reportKeptErrorsNote))
+    KitRow(
+        title = copyLabel,
+        leading = KitRowLeading.Glyph(KitIcons.copy),
+        modifier = Modifier.testTag("report-copy-errors"),
+        onClick = onCopy,
+    )
+    KitRow(
+        title = stringResource(Res.string.reportKeptClearErrors),
+        leading = KitRowLeading.Glyph(KitIcons.delete),
+        modifier = Modifier.testTag("report-clear-errors"),
+        onClick = { actions.onClearErrors(true) },
+    )
+    if (report.clearFailed) {
+        KitText(
+            stringResource(Res.string.reportProblemClearFailed),
+            Modifier.padding(horizontal = LocalKitTokens.current.gutter.dp).testTag("report-clear-failed"),
+            role = TypeRole.Secondary,
+            tone = TextTone.Attention,
+            kind = KitTextKind.Frame,
         )
     }
-    logMirror?.let { mirror ->
-        KitSectionLabel(stringResource(Res.string.logMirrorTitle))
+}
+
+@Composable
+private fun KeptTimings(
+    report: ReportUi,
+    actions: SettingsActions,
+    copyLabel: String,
+    onCopy: () -> Unit,
+) {
+    if (report.timingReport.isBlank()) return
+    KitSectionLabel(stringResource(Res.string.perfTraceTitle))
+    KitRow(
+        title = copyLabel,
+        leading = KitRowLeading.Glyph(KitIcons.copy),
+        modifier = Modifier.testTag("report-copy-timings"),
+        onClick = onCopy,
+    )
+    KitRow(
+        title = stringResource(Res.string.perfTraceClearTimings),
+        leading = KitRowLeading.Glyph(KitIcons.delete),
+        modifier = Modifier.testTag("report-clear-timings"),
+        onClick = actions::onClearTimings,
+    )
+}
+
+@Composable
+private fun KeptLogMirror(mirror: AppLogMirrorFacts, actions: SettingsActions) {
+    KitSectionLabel(stringResource(Res.string.logMirrorTitle))
+    KitRow(
+        title = stringResource(Res.string.logMirrorPrivateLabel),
+        supporting = mirror.privatePath ?: stringResource(Res.string.logMirrorPathUnknown),
+        supportingMaxLines = 2,
+    )
+    KitRow(
+        title = stringResource(Res.string.logMirrorPublicLabel),
+        supporting =
+            if (mirror.publicEnabled) mirror.publicPath
+            else stringResource(Res.string.logMirrorPublicOff),
+        supportingMaxLines = 2,
+    )
+    if (!mirror.allFilesGranted) {
         KitRow(
-            title = stringResource(Res.string.logMirrorPrivateLabel),
-            supporting = mirror.privatePath ?: stringResource(Res.string.logMirrorPathUnknown),
+            title = stringResource(Res.string.logMirrorGrant),
+            supporting = stringResource(Res.string.logMirrorGrantBody),
             supportingMaxLines = 2,
-        )
-        KitRow(
-            title = stringResource(Res.string.logMirrorPublicLabel),
-            supporting =
-                if (mirror.publicEnabled) mirror.publicPath
-                else stringResource(Res.string.logMirrorPublicOff),
-            supportingMaxLines = 2,
-        )
-        if (!mirror.allFilesGranted) {
-            KitRow(
-                title = stringResource(Res.string.logMirrorGrant),
-                supporting = stringResource(Res.string.logMirrorGrantBody),
-                supportingMaxLines = 2,
-                onClick = actions::onGrantAllFilesAccess,
-            )
-        }
-        KitRow(
-            title = stringResource(Res.string.logMirrorBrowse),
-            trailing = KitRowTrailing.Chevron,
-            onClick = { actions.onOutside(SettingsOutside.InternalStorage) },
+            onClick = actions::onGrantAllFilesAccess,
         )
     }
+    KitRow(
+        title = stringResource(Res.string.logMirrorBrowse),
+        trailing = KitRowTrailing.Chevron,
+        onClick = { actions.onOutside(SettingsOutside.InternalStorage) },
+    )
 }
 
 /** "App and phone details[, and the crash at 23:12]. Passwords, keys and server addresses are taken out." */

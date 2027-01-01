@@ -65,10 +65,12 @@ class SettingsInsideSearchTest {
                 facts = MutableStateFlow(facts),
                 choices = FakeChoices(),
                 openers = openers,
-                analytics = FakeAnalytics(),
-                notifications = FakeNotifications(),
-                updates = FakeUpdates(io.github.eslamasabry.oc.feature.settings.presentation.UpdateFacts(current = "3.0.0", build = "10001")),
-            )
+                ports = SettingsPresenterPorts(
+                    analytics = FakeAnalytics(),
+                    notifications = FakeNotifications(),
+                    updates = FakeUpdates(io.github.eslamasabry.oc.feature.settings.presentation.UpdateFacts(current = "3.0.0", build = "10001")),
+            ),
+        )
         runCurrent()
         p.onInsideEntries(entries)
         p.onQuery("ports"); runCurrent()
@@ -89,13 +91,15 @@ class SettingsPrivacyRowsSearchTest {
 
     private fun TestScope.presenter(withCollect: Boolean) =
         SettingsPresenter(
-            scope = backgroundScope,
-            facts = MutableStateFlow(phoneFacts()),
-            choices = FakeChoices(),
-            openers = RecordingOpeners(),
-            analytics = if (withCollect) FakeAnalytics() else null,
-            notifications = FakeNotifications(),
-            updates = FakeUpdates(io.github.eslamasabry.oc.feature.settings.presentation.UpdateFacts(current = "3.0.0", build = "10001")),
+                scope = backgroundScope,
+                facts = MutableStateFlow(phoneFacts()),
+                choices = FakeChoices(),
+                openers = RecordingOpeners(),
+                ports = SettingsPresenterPorts(
+                    analytics = if (withCollect) FakeAnalytics() else null,
+                    notifications = FakeNotifications(),
+                    updates = FakeUpdates(io.github.eslamasabry.oc.feature.settings.presentation.UpdateFacts(current = "3.0.0", build = "10001")),
+            ),
         )
 
     @Test

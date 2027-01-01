@@ -9,6 +9,14 @@ internal object ShizukuProtocol {
     const val SERVICE_VERSION = 3
     const val MAX_REQUEST_BYTES = 131_072
     const val MAX_RESPONSE_BYTES = 786_432
+    private const val RUNTIME_ID_LIMIT = 80
+    private const val DIRECTORY_LIMIT = 4096
+    private const val AGENT_ID_LIMIT = 128
+    private const val COMMAND_LIMIT_BYTES = 16_384
+    private const val TIMEOUT_MIN_MS = 1_000
+    private const val TIMEOUT_MAX_MS = 120_000
+    private const val BYTE_MASK = 255
+    private const val UID_SHELL = 2000
     val idPattern = Regex("[A-Za-z0-9_-]{1,80}")
     private val digestPattern = Regex("[a-f0-9]{64}")
 
@@ -25,27 +33,31 @@ internal object ShizukuProtocol {
         fun word(key: String, max: Int = 256): String = scope.getString(key).also {
             require(it.isNotBlank() && it.length <= max && '\u0000' !in it)
         }
-        val runtime = word("runtimeId", 80)
+        val runtime = word("runtimeId", RUNTIME_ID_LIMIT)
         require(runtime == expectedRuntime)
-        val directory = word("directory", 4096)
+        val directory = word("directory", DIRECTORY_LIMIT)
         require(directory.startsWith('/'))
         val session = word("sessionID")
         require(session.startsWith("ses"))
-        return Owner("opencode_tool", runtime, directory, session, word("messageID"), word("callID"), word("agentID", 128))
+        return Owner(
+            "opencode_tool", runtime, directory, session, word("messageID"), word("callID"),
+            word("agentID", AGENT_ID_LIMIT),
+        )
     }
 
     fun settingsOwner() = Owner("settings_test", "local", "/", "settings", "settings", "settings", "settings")
 
     fun validateCommand(command: String, timeout: Int?) {
-        require(command.isNotBlank() && '\u0000' !in command && command.toByteArray(Charsets.UTF_8).size <= 16_384)
-        require(timeout == null || timeout in 1_000..120_000)
+        val bytes = command.toByteArray(Charsets.UTF_8).size
+        require(command.isNotBlank() && '\u0000' !in command && bytes <= COMMAND_LIMIT_BYTES)
+        require(timeout == null || timeout in TIMEOUT_MIN_MS..TIMEOUT_MAX_MS)
     }
 
     fun fingerprint(command: String, requestedTimeout: Int?) = hash("$command\u0000${requestedTimeout ?: 0}")
     fun hash(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it.toInt() and 255) }
+        .joinToString("") { "%02x".format(it.toInt() and BYTE_MASK) }
     fun validDigest(value: String) = digestPattern.matches(value)
-    fun backend(uid: Int?) = when (uid) { 0 -> "root"; 2000 -> "adb"; else -> "unknown" }
+    fun backend(uid: Int?) = when (uid) { 0 -> "root"; UID_SHELL -> "adb"; else -> "unknown" }
     fun error(code: String): JSONObject = JSONObject().put("protocolVersion", VERSION).put("error", code)
         .put("state", "not_executed").put("environment", "android").put("fallback", false)
 }

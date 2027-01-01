@@ -26,6 +26,7 @@ import io.github.eslamasabry.oc.engine.settings.fonts.AppFontImportResult
 import io.github.eslamasabry.oc.engine.settings.fonts.AppFontsPort
 import io.github.eslamasabry.oc.engine.settings.prefs.AppFontEntry
 import io.github.eslamasabry.oc.engine.settings.prefs.AppFontsState
+import io.github.eslamasabry.oc.engine.settings.prefs.Preferences
 import io.github.eslamasabry.oc.engine.settings.prefs.PreferenceChange
 import java.util.UUID
 import java.util.WeakHashMap
@@ -81,67 +82,30 @@ class AndroidAppFonts(
         val picked = picker.pick()
         if (picked is Outcome.Failed) return Outcome.Failed(Failure.Device())
         val uris = (picked as Outcome.Ok).value.orEmpty()
-        if (uris.isEmpty()) return Outcome.Ok(AppFontImportResult(0, emptyList()))
+        return if (uris.isEmpty()) {
+            Outcome.Ok(AppFontImportResult(0, emptyList()))
+        } else {
+            writes.withLock { withContext(dispatchers.io) { importLocked(uris) } }
+        }
+    }
 
-        return writes.withLock { withContext(dispatchers.io) {
-            val prefs = preferences.preferences() ?: return@withContext Outcome.Failed(Failure.StorageRefused())
-            val initial = prefs.value.value.appFonts
-            val imported = mutableListOf<AppFontEntry>()
-            val failures = mutableListOf<AppFontFailure>()
-            var count = initial.fonts.size
-            for (uri in uris) {
-                if (count >= AppFontsState.MAX_FONTS) {
-                    failures += AppFontFailure.LibraryFull
-                    continue
-                }
-                val name = displayName(application.contentResolver, uri)
-                val extension = name.substringAfterLast('.', "").lowercase()
-                if (name.isBlank() || extension !in AppFontsState.EXTENSIONS) {
-                    failures += AppFontFailure.InvalidFile
-                    continue
-                }
-                val stream =
-                    try {
-                        application.contentResolver.openInputStream(uri)
-                    } catch (_: Throwable) {
-                        null
-                    }
-                if (stream == null) {
-                    failures += AppFontFailure.ImportFailed
-                    continue
-                }
-                val id = UUID.randomUUID().toString().replace("-", "").lowercase()
-                when (val result = files.store(id, stream)) {
-                    null -> {
-                        imported += AppFontEntry(id, name.take(255))
-                        count++
-                    }
-                    else -> failures += result
-                }
-            }
-            if (imported.isEmpty()) return@withContext Outcome.Ok(AppFontImportResult(0, failures))
-
-            val next =
-                initial.copy(
-                    selected = imported.first().id,
-                    fonts = (initial.fonts + imported).take(AppFontsState.MAX_FONTS),
-                )
-            val saved = prefs.set(PreferenceChange.AppFonts(next))
-            if (saved !is Outcome.Ok) {
-                imported.forEach { files.delete(it.id) }
-                return@withContext Outcome.Failed(Failure.StorageRefused())
-            }
-            Outcome.Ok(AppFontImportResult(imported.size, failures))
-        } }
+    private suspend fun importLocked(uris: List<Uri>): Outcome<AppFontImportResult> {
+        val prefs = preferences.preferences()
+        return if (prefs == null) {
+            Outcome.Failed(Failure.StorageRefused())
+        } else {
+            FontImportRun(files, application.contentResolver).run(uris, prefs)
+        }
     }
 
     override suspend fun selectApp(choice: String): Outcome<Unit> = update { state ->
-        if (!validChoice(choice, state)) return@update null
+        if (!FontFamilies.validChoice(choice, state, files)) return@update null
         state.copy(selected = choice)
     }
 
     override suspend fun selectChat(choice: String): Outcome<Unit> = update { state ->
-        if (choice != AppFontsState.CHAT_SAME_AS_APP && !validChoice(choice, state)) return@update null
+        val valid = choice == AppFontsState.CHAT_SAME_AS_APP || FontFamilies.validChoice(choice, state, files)
+        if (!valid) return@update null
         state.copy(chatSelected = choice)
     }
 
@@ -165,22 +129,25 @@ class AndroidAppFonts(
             if (stored is Outcome.Ok) Outcome.Ok(Unit) else Outcome.Failed(Failure.StorageRefused())
         } }
 
-    private fun validChoice(choice: String, state: AppFontsState): Boolean =
-        choice in AppFontsState.PRESETS ||
-            (state.fonts.any { it.id == choice } && files.isValid(choice))
-
     private fun updateFamilies(state: AppFontsState) {
         val bad = state.fonts.filterNot { files.isValid(it.id) }.mapTo(linkedSetOf()) { it.id }
         mutableUnavailable.value = bad
-        val app = familyFor(state.selected, state, bad)
+        val app = FontFamilies.familyFor(state.selected, state, bad, files)
         val chat =
             if (state.chatSelected == AppFontsState.CHAT_SAME_AS_APP) app
-            else familyFor(state.chatSelected, state, bad)
+            else FontFamilies.familyFor(state.chatSelected, state, bad, files)
         mutableAppFamily.value = app
         mutableChatFamily.value = chat
     }
+}
 
-    private fun familyFor(choice: String, state: AppFontsState, bad: Set<String>): FontFamily? =
+/** Choice validation and Compose font-family mapping for the stored font library. */
+internal object FontFamilies {
+    fun validChoice(choice: String, state: AppFontsState, files: FontFileStore): Boolean =
+        choice in AppFontsState.PRESETS ||
+            (state.fonts.any { it.id == choice } && files.isValid(choice))
+
+    fun familyFor(choice: String, state: AppFontsState, bad: Set<String>, files: FontFileStore): FontFamily? =
         when (choice) {
             AppFontsState.DEFAULT_SELECTED -> null
             "serif" -> FontFamily.Serif
@@ -192,8 +159,83 @@ class AndroidAppFonts(
                 }
             }
         }
+}
 
-    private fun displayName(resolver: ContentResolver, uri: Uri): String =
+/** One SAF import batch: per-URI validation, bounded library growth and all-or-nothing persistence. */
+internal class FontImportRun(
+    private val files: FontFileStore,
+    private val resolver: ContentResolver,
+) {
+    private val imported = mutableListOf<AppFontEntry>()
+    private val failures = mutableListOf<AppFontFailure>()
+    private var count = 0
+
+    suspend fun run(uris: List<Uri>, preferences: Preferences): Outcome<AppFontImportResult> {
+        val initial = preferences.value.value.appFonts
+        count = initial.fonts.size
+        uris.forEach(::add)
+        return if (imported.isEmpty()) {
+            Outcome.Ok(AppFontImportResult(0, failures))
+        } else {
+            save(preferences, initial)
+        }
+    }
+
+    private suspend fun save(preferences: Preferences, initial: AppFontsState): Outcome<AppFontImportResult> {
+        val next =
+            initial.copy(
+                selected = imported.first().id,
+                fonts = (initial.fonts + imported).take(AppFontsState.MAX_FONTS),
+            )
+        val stored = preferences.set(PreferenceChange.AppFonts(next))
+        if (stored !is Outcome.Ok) imported.forEach { files.delete(it.id) }
+        return if (stored is Outcome.Ok) {
+            Outcome.Ok(AppFontImportResult(imported.size, failures))
+        } else {
+            Outcome.Failed(Failure.StorageRefused())
+        }
+    }
+
+    private fun add(uri: Uri) {
+        val failure = importOne(uri)
+        if (failure != null) failures += failure
+    }
+
+    private fun importOne(uri: Uri): AppFontFailure? {
+        val name = FontDocuments.displayName(resolver, uri)
+        return when {
+            count >= AppFontsState.MAX_FONTS -> AppFontFailure.LibraryFull
+            !acceptable(name) -> AppFontFailure.InvalidFile
+            else -> store(uri, name)
+        }
+    }
+
+    private fun acceptable(name: String): Boolean =
+        name.isNotBlank() && name.substringAfterLast('.', "").lowercase() in AppFontsState.EXTENSIONS
+
+    private fun store(uri: Uri, name: String): AppFontFailure? {
+        val stream =
+            try {
+                resolver.openInputStream(uri)
+            } catch (_: Throwable) {
+                null
+            }
+        if (stream == null) return AppFontFailure.ImportFailed
+        val id = UUID.randomUUID().toString().replace("-", "").lowercase()
+        val result = files.store(id, stream)
+        if (result == null) {
+            imported += AppFontEntry(id, name.take(FontDocuments.MAX_NAME_CHARS))
+            count++
+        }
+        return result
+    }
+}
+
+/** Reading the display name of a SAF font document, with a path-segment fallback. */
+internal object FontDocuments {
+    const val MAX_NAME_CHARS = 255
+
+    fun displayName(resolver: ContentResolver, uri: Uri): String =
         try {
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))

@@ -33,13 +33,15 @@ class OtherConversationsChoiceTest {
             val setting = Setting(start)
             val p =
                 SettingsPresenter(
-                    backgroundScope,
-                    MutableStateFlow(phoneFacts()),
-                    FakeChoices(),
-                    RecordingOpeners(),
+                backgroundScope,
+                MutableStateFlow(phoneFacts()),
+                FakeChoices(),
+                RecordingOpeners(),
+                ports = SettingsPresenterPorts(
                     notifications = FakeNotifications(),
                     edgeDock = setting,
-                )
+            ),
+        )
             runCurrent()
             body(p, setting, this)
         }

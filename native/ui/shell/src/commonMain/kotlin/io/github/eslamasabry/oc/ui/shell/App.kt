@@ -36,6 +36,8 @@ import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import io.github.eslamasabry.oc.ui.design.effects.KitAppearance
 import io.github.eslamasabry.oc.ui.kit.KitTheme
+import io.github.eslamasabry.oc.ui.kit.KitThemeFonts
+import io.github.eslamasabry.oc.ui.kit.LocalKitThemeFonts
 import io.github.eslamasabry.oc.ui.kit.modal.KitSheetHost
 import io.github.eslamasabry.oc.ui.kit.modal.KitToastHost
 import io.github.eslamasabry.oc.ui.kit.modal.KitToastState
@@ -55,38 +57,49 @@ import io.github.eslamasabry.oc.ui.shell.nav.ShellPanes
 import io.github.eslamasabry.oc.ui.shell.nav.ShellPanesState
 import io.github.eslamasabry.oc.ui.shell.nav.motionLevelOf
 
+/** The person's stored display choices (Settings › Appearance, Language), applied live by [App]. */
+/** The chosen font families; null falls back to the theme's default. */
+public data class ShellFonts(
+    public val app: FontFamily? = null,
+    public val chat: FontFamily? = null,
+)
+
+/**
+ * What the root reads from the host's stored preferences: appearance, language and the chosen
+ * application/chat font families. A host that passes no locale tag gets the platform's, and
+ * passes a tag always or never.
+ */
+public data class ShellDisplay(
+    public val appearance: KitAppearance = KitAppearance.Default,
+    public val localeTag: String? = null,
+    public val fonts: ShellFonts = ShellFonts(),
+)
+
 /**
  * The root both apps call (plan 03 §21.1). Boot/migration gate and safe mode join with
- * :engine:entry (slice 2). [appearance] and [localeTag] are the person's stored choices (Settings ›
- * Appearance, Language), applied here so every screen follows them live; a host that passes no
- * [localeTag] gets the platform's. A host passes a tag always or never.
+ * :engine:entry (slice 2). [display] carries the person's stored appearance and language choices,
+ * so every screen follows them live, along with the chosen application and chat font families.
  */
 @Composable
 public fun App(
     deps: ShellDependencies,
     platform: KitPlatform,
     viewModels: MetroViewModelFactory,
-    appearance: KitAppearance = KitAppearance.Default,
-    localeTag: String? = null,
-    appFontFamily: FontFamily? = null,
-    chatFontFamily: FontFamily? = null,
+    display: ShellDisplay = ShellDisplay(),
     windowContent: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
+    val fonts = display.fonts
     CompositionLocalProvider(
         LocalKitPlatform provides platform,
         LocalMetroViewModelFactory provides viewModels,
+        LocalKitThemeFonts provides KitThemeFonts(fonts.app, fonts.chat),
     ) {
-        if (localeTag == null) {
-            KitTheme(appearance = appearance, appFontFamily = appFontFamily, chatFontFamily = chatFontFamily) {
+        if (display.localeTag == null) {
+            KitTheme(appearance = display.appearance) {
                 windowContent { NavShell(start = ChatsRoute.Home, deps = deps) }
             }
         } else {
-            KitTheme(
-                appearance = appearance,
-                localeTag = localeTag,
-                appFontFamily = appFontFamily,
-                chatFontFamily = chatFontFamily,
-            ) {
+            KitTheme(appearance = display.appearance, localeTag = display.localeTag) {
                 windowContent { NavShell(start = ChatsRoute.Home, deps = deps) }
             }
         }

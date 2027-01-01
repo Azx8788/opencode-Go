@@ -483,7 +483,8 @@ private fun QuietLine(line: StatusLineParts, action: KitLineAction?, more: List<
             val firstLine = with(density) { style.lineHeight.toDp() }
             val iconTop =
                 if (oneLine) 0.dp
-                else ((firstLine - QUIET_GLYPH) / 2).coerceIn(0.dp, tokens.minTarget.dp) // F: lib/ui/kit/kit_status_line.dart:480
+                // F: lib/ui/kit/kit_status_line.dart:480
+            else ((firstLine - QUIET_GLYPH) / 2).coerceIn(0.dp, tokens.minTarget.dp)
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = if (oneLine) Alignment.CenterVertically else Alignment.Top,

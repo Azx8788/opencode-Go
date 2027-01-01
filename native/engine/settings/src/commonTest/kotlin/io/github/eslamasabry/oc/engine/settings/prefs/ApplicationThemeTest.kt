@@ -38,7 +38,8 @@ class ApplicationThemeTest {
             )
         val encoded = enabled.encode()
         assertEquals(
-            "{\"mode\":\"applicationTheme\",\"theme\":\"lucent\",\"brightness\":\"dark\",\"textSize\":\"large\",\"motion\":\"off\",\"haptics\":false}",
+                    "{\"mode\":\"applicationTheme\",\"theme\":\"lucent\"," +
+            "\"brightness\":\"dark\",\"textSize\":\"large\",\"motion\":\"off\",\"haptics\":false}",
             encoded,
         )
         assertEquals(enabled, ApplicationThemeSettings.decode(encoded))
@@ -50,10 +51,13 @@ class ApplicationThemeTest {
         val bad =
             listOf(
                 "{}",
-                "{\"mode\":\"applicationTheme\"}",
-                "{\"mode\":\"applicationTheme\",\"theme\":\"lucent\",\"brightness\":\"dark\",\"textSize\":\"large\",\"motion\":\"off\",\"haptics\":\"yes\"}",
-                "{\"mode\":\"applicationTheme\",\"theme\":\"unknown\",\"brightness\":\"dark\",\"textSize\":\"large\",\"motion\":\"off\",\"haptics\":true}",
-                "{\"mode\":\"applicationTheme\",\"theme\":\"lucent\",\"brightness\":\"dark\",\"textSize\":\"huge\",\"motion\":\"off\",\"haptics\":true}",
+                """{"mode":"applicationTheme"}""",
+                """{"mode":"applicationTheme","theme":"lucent",""" +
+                    """"brightness":"dark","textSize":"large","motion":"off","haptics":"yes"}""",
+                """{"mode":"applicationTheme","theme":"unknown",""" +
+                    """"brightness":"dark","textSize":"large","motion":"off","haptics":true}""",
+                """{"mode":"applicationTheme","theme":"lucent",""" +
+                    """"brightness":"dark","textSize":"huge","motion":"off","haptics":true}""",
                 "not json",
                 "x".repeat(ApplicationThemeSettings.MAX_CHARS + 1),
             )
@@ -61,7 +65,7 @@ class ApplicationThemeTest {
     }
 
     @Test
-    fun `B-THEME-303 Preferences stores oc_applicationTheme and returns to the default when Appearance is chosen`() = runTest {
+    fun `B-THEME-303 Preferences stores oc_applicationTheme and returns to Appearance default`() = runTest {
         val disk = TestDisk()
         val store = storeOver(disk, StandardTestDispatcher(testScheduler))
         val owner = Preferences(store, app, backgroundScope)

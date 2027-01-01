@@ -39,11 +39,13 @@ class PrivacyPresenterTest {
 
     private fun TestScope.presenter(analytics: FakeAnalytics) =
         SettingsPresenter(
-            scope = backgroundScope,
-            facts = MutableStateFlow(phoneFacts()),
-            choices = FakeChoices(),
-            openers = RecordingOpeners(),
-            analytics = analytics,
+                scope = backgroundScope,
+                facts = MutableStateFlow(phoneFacts()),
+                choices = FakeChoices(),
+                openers = RecordingOpeners(),
+                ports = SettingsPresenterPorts(
+                    analytics = analytics,
+            ),
         ).also { runCurrent() }
 
     @Test
@@ -127,9 +129,11 @@ class PrivacyPresenterTest {
                 facts = MutableStateFlow(phoneFacts()),
                 choices = FakeChoices(),
                 openers = RecordingOpeners(),
-                analytics = FakeAnalytics(),
-                crashOffer = offer,
-            ).also { runCurrent() }
+                ports = SettingsPresenterPorts(
+                    analytics = FakeAnalytics(),
+                    crashOffer = offer,
+            ),
+        ).also { runCurrent() }
         p.onRow(SettingsRowId.Privacy); runCurrent()
         assertEquals(true, p.state.value.privacy!!.offerCrashReports)
         p.onOfferCrashReports(false); runCurrent()

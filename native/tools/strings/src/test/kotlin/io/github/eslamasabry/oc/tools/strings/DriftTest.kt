@@ -75,8 +75,10 @@ class DriftTest {
         assertEquals(emptyList(), check(out))
         edit(zh, "name=\"chats_title\"", "name=\"chats_titel\"")
         val f = check(out)
-        assertTrue(f.any { it.kind == Drift.Kind.ORPHAN && it.locale == "zh" && it.name == "chats_titel" }, f.toString())
-        assertTrue(f.any { it.kind == Drift.Kind.ZH_MISSING && it.locale == "zh" && it.name == "chats_title" }, f.toString())
+        val orphan = f.any { it.kind == Drift.Kind.ORPHAN && it.locale == "zh" && it.name == "chats_titel" }
+        assertTrue(orphan, f.toString())
+        val missing = f.any { it.kind == Drift.Kind.ZH_MISSING && it.locale == "zh" && it.name == "chats_title" }
+        assertTrue(missing, f.toString())
     }
 
     @Test

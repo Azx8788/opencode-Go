@@ -14,17 +14,17 @@ internal class ShizukuConnectionRegistry<C : Any> {
         current?.let { it.epoch == epoch && it.connection === connection } == true
 
     @Synchronized fun take(epoch: Long, connection: C): Entry<C>? {
-        val active = current ?: return null
-        if (active.epoch != epoch || active.connection !== connection) return null
-        current = null
-        return active
+        val active = current
+        val match = active != null && active.epoch == epoch && active.connection === connection
+        if (match) current = null
+        return active.takeIf { match }
     }
 
     @Synchronized fun take(epoch: Long): Entry<C>? {
-        val active = current ?: return null
-        if (active.epoch != epoch) return null
-        current = null
-        return active
+        val active = current
+        val match = active != null && active.epoch == epoch
+        if (match) current = null
+        return active.takeIf { match }
     }
 
     @Synchronized fun takeCurrent(): Entry<C>? = current.also { current = null }

@@ -52,12 +52,14 @@ class OtherConversationsSheetTest {
                     val scope = rememberCoroutineScope()
                     val p = remember {
                         SettingsPresenter(
-                                scope,
-                                MutableStateFlow(phoneFacts()),
-                                FakeChoices(),
-                                RecordingOpeners(),
-                                edgeDock = setting,
-                            )
+                scope,
+                MutableStateFlow(phoneFacts()),
+                FakeChoices(),
+                RecordingOpeners(),
+                ports = SettingsPresenterPorts(
+                    edgeDock = setting,
+            ),
+        )
                             .also { presenter = it }
                     }
                     val state by p.state.collectAsState()

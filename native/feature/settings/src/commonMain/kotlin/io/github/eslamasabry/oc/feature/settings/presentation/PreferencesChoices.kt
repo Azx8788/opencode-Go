@@ -109,83 +109,7 @@ public object PreferenceMapping {
      * ([current]).
      */
     public fun change(change: PersonalChange, current: DevicePreferences): PreferenceChange =
-        when (change) {
-            is PersonalChange.Mode ->
-                PreferenceChange.Appearance(
-                    AppearanceChoice.entries.first { it.name == change.mode.name }
-                )
-            is PersonalChange.Pack ->
-                PreferenceChange.Theme(
-                    ThemePack.entries.firstOrNull { it.wire == change.pack.storageName }
-                        ?: ThemePack.OpenCode
-                )
-            // B-KIT-040: a new style starts at its own Fine-tune defaults; it may also move the background.
-            is PersonalChange.Style ->
-                PreferenceChange.SetEffects(
-                    chooseStyle(current.effects, StoredStyle.entries.first { it.name == change.style.name })
-                )
-            is PersonalChange.LiveLook -> {
-                val on = change.id != null
-                val held = if (on == current.effects.liveBackground) current.effects.liveHeldByStyle else false
-                PreferenceChange.SetEffects(
-                    current.effects.copy(
-                        liveBackground = on,
-                        liveHeldByStyle = held,
-                        liveStyle = change.id ?: current.effects.liveStyle,
-                    )
-                )
-            }
-            is PersonalChange.LiveIntensity ->
-                PreferenceChange.SetEffects(
-                    current.effects.copy(
-                        liveIntensity = StoredIntensity.entries.first { it.name == change.strength.name }
-                    )
-                )
-            is PersonalChange.Motion ->
-                PreferenceChange.SetEffects(current.effects.copy(motion = StoredMotion.entries.first { it.name == change.motion.name }))
-            is PersonalChange.Corner ->
-                PreferenceChange.SetEffects(
-                    current.effects.copy(
-                        fineTune = current.effects.fineTune.copy(corners = change.corners?.let { c -> StoredCorners.entries.first { it.name == c.name } }),
-                    ),
-                )
-            is PersonalChange.Spacing ->
-                PreferenceChange.SetEffects(
-                    current.effects.copy(
-                        fineTune = current.effects.fineTune.copy(density = change.spacing?.let { d -> StoredDensity.entries.first { it.name == d.name } }),
-                    ),
-                )
-            is PersonalChange.Look -> PreferenceChange.Look(StoredLook.entries.first { it.name == change.look.name })
-            is PersonalChange.Accent -> PreferenceChange.Accent(change.id)
-            is PersonalChange.WaitMarks ->
-                PreferenceChange.WaitMarks(if (change.colour) WaitMarksChoice.Colour else WaitMarksChoice.Ink)
-            is PersonalChange.Reasoning -> PreferenceChange.ReasoningExpanded(change.on)
-            is PersonalChange.Timestamps -> PreferenceChange.TimestampsVisible(change.on)
-            is PersonalChange.TextSize ->
-                PreferenceChange.Text(
-                    TextSize.entries.firstOrNull { it.wire == change.size.storageName }
-                        ?: TextSize.Normal
-                )
-            is PersonalChange.Language ->
-                PreferenceChange.Locale(LocaleChoice.of(change.language.tag) ?: LocaleChoice.System)
-            is PersonalChange.ApplicationTheme ->
-                PreferenceChange.ApplicationTheme(
-                    ApplicationThemeSettings(
-                        mode =
-                            if (change.mode == ApplicationThemeMode.Theme) ApplicationVisualMode.ApplicationTheme
-                            else ApplicationVisualMode.Appearance,
-                        theme = if (change.theme == AppTheme.Lucent) StoredTheme.Lucent else StoredTheme.Claude,
-                        brightness = storedThemeBrightness(change.brightness),
-                        textSize =
-                            TextSize.entries.firstOrNull { it.wire == change.textSize.storageName }
-                                ?: TextSize.Normal,
-                        motion =
-                            StoredMotion.entries.firstOrNull { it.name == change.motion.name }
-                                ?: StoredMotion.Calm,
-                        haptics = change.haptics,
-                    )
-                )
-        }
+        PreferenceChangeMapping.change(change, current)
 
     /**
      * What `KitTheme` wears, from the acknowledged snapshot: applied at the app root, so every
@@ -198,7 +122,10 @@ public object PreferenceMapping {
             accent = p.accent,
             textSize = textSize(p.textSize),
             motion = motion(p.effects.motion),
-            density = p.effects.fineTune.density?.let { d -> Density.entries.firstOrNull { it.name == d.name } } ?: Density.Comfortable,
+            density =
+                p.effects.fineTune.density
+                    ?.let { d -> Density.entries.firstOrNull { it.name == d.name } }
+                    ?: Density.Comfortable,
             style = KitStyle.entries.first { it.storageName == p.effects.surfaceStyle.wire },
             fineTune =
                 KitFineTune(
@@ -216,7 +143,10 @@ public object PreferenceMapping {
             liveStyle = p.effects.liveStyle,
             liveStrength = strength(p.effects.liveIntensity).strength,
             // The Glass lab's numbers, only while its "Use in the whole app" switch is on (preview builds).
-            glassTuning = p.glassTuning?.let { io.github.eslamasabry.oc.ui.design.effects.GlassTuning.decode(it) }?.takeIf { it.inApp },
+            glassTuning =
+                p.glassTuning
+                    ?.let { io.github.eslamasabry.oc.ui.design.effects.GlassTuning.decode(it) }
+                    ?.takeIf { it.inApp },
             colourWaitMarks = p.waitMarks == WaitMarksChoice.Colour,
             applicationTheme = if (p.applicationTheme.enabled) appTheme(p.applicationTheme.theme) else null,
             applicationThemeBrightness = appThemeBrightness(p.applicationTheme.brightness),
@@ -231,7 +161,7 @@ public object PreferenceMapping {
      * style that starts without the background (Paper, Signal) turns it off and remembers it did; choosing another
      * style gives it back. One the person turned off stays off.
      */
-    private fun chooseStyle(effects: Effects, style: StoredStyle): Effects {
+    internal fun chooseStyle(effects: Effects, style: StoredStyle): Effects {
         val next = KitStyle.entries.first { it.storageName == style.wire }
         if (style == effects.surfaceStyle) return effects.withSurfaceStyle(style)
         val held = effects.liveHeldByStyle && !effects.liveBackground
@@ -266,7 +196,7 @@ public object PreferenceMapping {
             StoredThemeBrightness.Dark -> AppThemeBrightness.Dark
         }
 
-    private fun storedThemeBrightness(choice: AppThemeBrightness): StoredThemeBrightness =
+    internal fun storedThemeBrightness(choice: AppThemeBrightness): StoredThemeBrightness =
         when (choice) {
             AppThemeBrightness.System -> StoredThemeBrightness.System
             AppThemeBrightness.Light -> StoredThemeBrightness.Light

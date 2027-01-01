@@ -64,8 +64,10 @@ class S26DoorsTest {
                 facts = MutableStateFlow(phoneFacts()),
                 choices = FakeChoices(),
                 openers = RecordingOpeners(),
-                memoryPreview = memory,
-            ).also { runCurrent() }
+                ports = SettingsPresenterPorts(
+                    memoryPreview = memory,
+            ),
+        ).also { runCurrent() }
         assertEquals(MemoryPreviewUi(on = false, phoneNode = true), p.state.value.memoryPreview)
         p.onMemoryPreview(true); runCurrent()
         assertEquals(listOf(true), memory.written)

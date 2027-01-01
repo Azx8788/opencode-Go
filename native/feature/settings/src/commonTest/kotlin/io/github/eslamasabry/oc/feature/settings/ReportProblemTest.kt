@@ -100,12 +100,13 @@ class ReportProblemTest {
 
     private fun TestScope.presenter(sender: FakeSender?, github: GitHub = GitHub(), available: Boolean = true) =
         SettingsPresenter(
-            scope = backgroundScope,
-            facts = MutableStateFlow(phoneFacts().copy(diagnostics = true)),
-            choices = FakeChoices(),
-            openers = RecordingOpeners(),
-            diagnostics = github,
-            healthConsent =
+                scope = backgroundScope,
+                facts = MutableStateFlow(phoneFacts().copy(diagnostics = true)),
+                choices = FakeChoices(),
+                openers = RecordingOpeners(),
+                ports = SettingsPresenterPorts(
+                    diagnostics = github,
+                    healthConsent =
                 object : HealthConsentSetting {
                     override val available: Boolean = available
 
@@ -113,7 +114,8 @@ class ReportProblemTest {
 
                     override suspend fun write(answers: HealthAnswers) = true
                 },
-            problemReport = sender,
+                    problemReport = sender,
+            ),
         ).also { runCurrent() }
 
     @Test

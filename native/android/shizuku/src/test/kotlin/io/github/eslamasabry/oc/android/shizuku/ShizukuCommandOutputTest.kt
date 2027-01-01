@@ -1,6 +1,8 @@
 package io.github.eslamasabry.oc.android.shizuku
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 
@@ -27,7 +29,8 @@ class ShizukuCommandOutputTest {
     @Test fun `B-SHIZUKU-323 newline-free output stays bounded and both streams drain fully`() {
         val output = ShizukuCommandOutput(1024)
         val stdout = ByteArrayInputStream(ByteArray(2 * 1024 * 1024) { 'o'.code.toByte() })
-        val stderr = ByteArrayInputStream("OCRPID=123\n".toByteArray() + ByteArray(2 * 1024 * 1024) { 'e'.code.toByte() })
+        val stderr =
+            ByteArrayInputStream("OCRPID=123\n".toByteArray() + ByteArray(2 * 1024 * 1024) { 'e'.code.toByte() })
         output.drainStdout(stdout)
         output.drainStderr(stderr) {}
         val snapshot = output.snapshot()

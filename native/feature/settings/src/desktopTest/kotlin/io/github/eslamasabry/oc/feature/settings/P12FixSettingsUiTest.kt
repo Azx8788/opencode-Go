@@ -39,7 +39,15 @@ class P12FixSettingsUiTest {
             SettingsThemed {
                 val scope = rememberCoroutineScope()
                 val p = remember {
-                    SettingsPresenter(scope, MutableStateFlow(facts), choices, RecordingOpeners(), notifications = notifications)
+                    SettingsPresenter(
+                scope,
+                MutableStateFlow(facts),
+                choices,
+                RecordingOpeners(),
+                ports = SettingsPresenterPorts(
+                    notifications = notifications,
+            ),
+        )
                         .also { presenter = it }
                 }
                 val state by p.state.collectAsState()

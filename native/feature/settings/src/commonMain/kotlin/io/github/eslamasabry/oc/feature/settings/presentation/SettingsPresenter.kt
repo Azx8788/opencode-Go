@@ -51,33 +51,30 @@ public class SettingsPresenter(
     facts: StateFlow<SettingsFacts>,
     private val choices: PersonalChoices,
     private val openers: SettingsOpeners,
-    private val analytics: AnalyticsChoices? = null,
-    private val voice: VoiceSettings? = null,
-    private val notifications: NotificationSettings? = null,
-    private val updates: UpdateSettings? = null,
-    private val about: AboutFacts = AboutFacts(),
-    private val diagnostics: DiagnosticsExport? = null,
-    private val phrases: PhraseSettings? = null,
-    private val appearanceGuide: AppearanceGuideMemory? = null,
-    private val exitWhatsNew: () -> Unit = {},
-    private val localModels: LocalModelStorage? = null,
-    private val licenses: VoiceLicenseSource? = null,
-    private val serverPage: SettingsServerDoor? = null,
-    private val localData: LocalDataSettings? = null,
-    private val reporting: Reporting? = null,
-    private val crashOffer: CrashOfferSetting? = null,
-    private val memoryPreview: MemoryPreviewSetting? = null,
-    /** s28: Flutter 2.1.5's two stored answers (usage and app health, crash reports). */
-    private val healthConsent: HealthConsentSetting? = null,
-    /** R1: Report a problem's report, its Send report and About's report code. */
-    private val problemReport: ProblemReportSender? = null,
-    /** The Other conversations choice (Rings, Edge light, Hidden); null where the app draws neither. */
-    private val edgeDock: EdgeDockSetting? = null,
-    /** Appearance › Glass lab's numbers; null where the build offers no lab. */
-    glassLabPort: GlassLabSetting? = null,
-    /** Phase 3.5: log files and the All files access entry on Report a problem. */
-    private val appLogMirror: AppLogMirrorSetting? = null,
+    ports: SettingsPresenterPorts = SettingsPresenterPorts(),
 ) : SettingsActions {
+    private val analytics = ports.analytics
+    private val voice = ports.voice
+    private val notifications = ports.notifications
+    private val updates = ports.updates
+    private val about = ports.about
+    private val diagnostics = ports.diagnostics
+    private val phrases = ports.phrases
+    private val appearanceGuide = ports.appearanceGuide
+    private val exitWhatsNew = ports.exitWhatsNew
+    private val localModels = ports.localModels
+    private val licenses = ports.licenses
+    private val serverPage = ports.serverPage
+    private val localData = ports.localData
+    private val reporting = ports.reporting
+    private val crashOffer = ports.crashOffer
+    private val memoryPreview = ports.memoryPreview
+    private val healthConsent = ports.healthConsent
+    private val problemReport = ports.problemReport
+    private val edgeDock = ports.edgeDock
+    private val glassLabPort = ports.glassLabPort
+    private val appLogMirror = ports.appLogMirror
+
     private val lab: GlassLabPresenter? = glassLabPort?.let { GlassLabPresenter(scope, it) }
     override val glassLab: GlassLabActions? get() = lab
 
@@ -285,28 +282,12 @@ public class SettingsPresenter(
         guide: AppearanceGuideRecord?,
     ): SettingsUi {
         val searchable = SettingsStructure.searchable(f)
-        val results =
-            if (l.query.isBlank()) persistentListOf()
-            else SettingsSearch.find(l.query, l.entries.filter { it.row in searchable })
         val privacyUi = privacyUi(l, e)
-        val insideSearchable = SettingsInside.searchable(f, privacyUi)
-        val insideResults =
-            if (l.query.isBlank()) persistentListOf()
-            else SettingsSearch.findInside(l.query, l.insideEntries.filter { it.inside in insideSearchable })
-        fun groupUi(g: SettingsPage.Group) =
-            GroupUi(
-                g.id,
-                SettingsStructure.rows(
-                    g.id,
-                    f,
-                    p.reasoning,
-                    p.timestamps,
-                ),
-            )
-        val group = (l.stack.last() as? SettingsPage.Group)?.let(::groupUi)
+        val found = buildSearch(l, f, privacyUi, searchable)
+        val group = (l.stack.last() as? SettingsPage.Group)?.let { groupUi(f, p, it) }
         val listGroup =
             if (group != null) null
-            else l.stack.lastOrNull { it is SettingsPage.Group }?.let { groupUi(it as SettingsPage.Group) }
+            else l.stack.lastOrNull { it is SettingsPage.Group }?.let { groupUi(f, p, it as SettingsPage.Group) }
         return SettingsUi(
             stack = l.stack,
             hub =
@@ -314,11 +295,11 @@ public class SettingsPresenter(
                     SettingsStructure.groups(f),
                     f.server,
                     l.query,
-                    results,
+                    found.rows,
                     searchable,
                     f.savedServers,
-                    insideResults,
-                    insideSearchable.toImmutableList(),
+                    found.inside,
+                    found.insideSearchable.toImmutableList(),
                 ),
             group = group,
             listGroup = listGroup,
@@ -391,6 +372,28 @@ public class SettingsPresenter(
                 ),
         )
     }
+
+    private data class BuildSearch(
+        val rows: ImmutableList<SettingsRowId>,
+        val inside: ImmutableList<SettingsInside>,
+        val insideSearchable: List<SettingsInside>,
+    )
+
+    private fun buildSearch(
+        l: Local,
+        f: SettingsFacts,
+        privacyUi: PrivacyUi?,
+        searchable: ImmutableList<SettingsRowId>,
+    ): BuildSearch {
+        val insideSearchable = SettingsInside.searchable(f, privacyUi)
+        if (l.query.isBlank()) return BuildSearch(persistentListOf(), persistentListOf(), insideSearchable)
+        val rows = SettingsSearch.find(l.query, l.entries.filter { it.row in searchable })
+        val inside = SettingsSearch.findInside(l.query, l.insideEntries.filter { it.inside in insideSearchable })
+        return BuildSearch(rows, inside, insideSearchable)
+    }
+
+    private fun groupUi(f: SettingsFacts, p: PersonalPrefs, g: SettingsPage.Group) =
+        GroupUi(g.id, SettingsStructure.rows(g.id, f, p.reasoning, p.timestamps))
 
     /** The notifications facts with the usage-alerts row only where the host can open Usage › Alerts. */
     private fun notificationsUi(e: Engines, f: SettingsFacts) =

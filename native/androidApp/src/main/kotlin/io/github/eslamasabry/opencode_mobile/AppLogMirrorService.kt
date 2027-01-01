@@ -29,13 +29,16 @@ class AppLogMirrorService(
         Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "oc-log-mirror").apply { isDaemon = true }
         }
-    private val runId = UUID.randomUUID().toString().replace("-", "").take(16)
+    private val runId = UUID.randomUUID().toString().replace("-", "").take(RUN_ID_CHARS)
     private val mirror =
         LogFileMirror(
             privateDir = File(application.filesDir, "logs"),
-            publicDir = { if (AllFilesAccess.granted(application)) AllFilesAccess.publicLogDir() else null },
-            publicPathLabel = AllFilesAccess.publicLogDir().absolutePath,
-            allFilesGranted = { AllFilesAccess.granted(application) },
+            public =
+                LogFileMirror.PublicMirror(
+                    dir = { if (AllFilesAccess.granted(application)) AllFilesAccess.publicLogDir() else null },
+                    pathLabel = AllFilesAccess.publicLogDir().absolutePath,
+                    granted = { AllFilesAccess.granted(application) },
+                ),
             clock = clock,
             runId = runId,
         )
@@ -81,6 +84,7 @@ class AppLogMirrorService(
     }
 
     companion object {
+        private const val RUN_ID_CHARS = 16
         private val instances = WeakHashMap<Application, AppLogMirrorService>()
 
         @Synchronized

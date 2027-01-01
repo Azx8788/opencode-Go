@@ -84,87 +84,98 @@ public fun AppThemeScreen(ui: AppThemeUi, vm: AppThemeViewModel, onBack: () -> U
         ) {
             if (ui.failed) KitNotice(stringResource(Res.string.appThemeSaveFailed), gutter)
             KitGroupNote(stringResource(Res.string.appThemeIntro), gutter)
-            KitRowGroup {
-                KitRow(
-                    title = stringResource(Res.string.appThemeAppearance),
-                    supporting = stringResource(Res.string.appThemeAppearanceSub),
-                    selected = ui.mode == ApplicationThemeMode.Appearance,
-                    trailing = if (ui.mode == ApplicationThemeMode.Appearance) KitRowTrailing.Check else KitRowTrailing.None,
-                    onClick = { vm.onMode(ApplicationThemeMode.Appearance) },
-                )
-                KitRow(
-                    title = stringResource(Res.string.appThemeLucent),
-                    selected = ui.enabled && ui.theme == AppTheme.Lucent,
-                    trailing =
-                        if (ui.enabled && ui.theme == AppTheme.Lucent) KitRowTrailing.Check
-                        else KitRowTrailing.None,
-                    onClick = { vm.onTheme(AppTheme.Lucent) },
-                )
-                KitRow(
-                    title = stringResource(Res.string.appThemeClaude),
-                    selected = ui.enabled && ui.theme == AppTheme.Claude,
-                    trailing =
-                        if (ui.enabled && ui.theme == AppTheme.Claude) KitRowTrailing.Check
-                        else KitRowTrailing.None,
-                    onClick = { vm.onTheme(AppTheme.Claude) },
-                )
-            }
-            if (ui.enabled) {
-                KitSectionLabel(stringResource(Res.string.appThemeBrightness))
-                Box(gutter) {
-                    KitSegmented(
-                        segments = listOf(
-                            KitSegment(AppThemeBrightness.System, stringResource(Res.string.appThemeSystem)),
-                            KitSegment(AppThemeBrightness.Light, stringResource(Res.string.appThemeLight)),
-                            KitSegment(AppThemeBrightness.Dark, stringResource(Res.string.appThemeDark)),
-                        ),
-                        selected = ui.brightness,
-                        semanticsLabel = stringResource(Res.string.appThemeBrightness),
-                        modifier = Modifier.testTag("app-theme-brightness"),
-                        onChange = vm::onBrightness,
-                    )
-                }
-                KitSectionLabel(stringResource(Res.string.appThemeTextSize))
-                Box(gutter) {
-                    KitSegmented(
-                        segments = listOf(
-                            KitSegment(AppTextSize.Smallest, stringResource(Res.string.appThemeSmallest)),
-                            KitSegment(AppTextSize.Small, stringResource(Res.string.appThemeSmall)),
-                            KitSegment(AppTextSize.Normal, stringResource(Res.string.appThemeNormal)),
-                            KitSegment(AppTextSize.Large, stringResource(Res.string.appThemeLarge)),
-                        ),
-                        selected = ui.textSize,
-                        semanticsLabel = stringResource(Res.string.appThemeTextSize),
-                        modifier = Modifier.testTag("app-theme-text-size"),
-                        onChange = vm::onTextSize,
-                    )
-                }
-                KitSectionLabel(stringResource(Res.string.appThemeMotion))
-                Box(gutter) {
-                    KitSegmented(
-                        segments = listOf(
-                            KitSegment(MotionLevel.Calm, stringResource(Res.string.appThemeMotionCalm)),
-                            KitSegment(MotionLevel.Off, stringResource(Res.string.appThemeMotionOff)),
-                        ),
-                        selected = ui.motion,
-                        semanticsLabel = stringResource(Res.string.appThemeMotion),
-                        modifier = Modifier.testTag("app-theme-motion"),
-                        onChange = vm::onMotion,
-                    )
-                }
-                KitSwitchRow(
-                    title = stringResource(Res.string.appThemeHaptics),
-                    checked = ui.haptics,
-                    onCheckedChange = vm::onHaptics,
-                )
-                KitGroupNote(
-                    stringResource(
-                        if (ui.theme == AppTheme.Lucent) Res.string.appThemeLucentNote
-                        else Res.string.appThemeClaudeNote
-                    ),
-                    gutter,
-                )
-            }
+            AppThemePicker(ui, vm)
+            AppThemeComfort(ui, vm, gutter)
         }
     }
+}
+
+@Composable
+private fun AppThemePicker(ui: AppThemeUi, vm: AppThemeViewModel) {
+    KitRowGroup {
+        KitRow(
+            title = stringResource(Res.string.appThemeAppearance),
+            supporting = stringResource(Res.string.appThemeAppearanceSub),
+            selected = ui.mode == ApplicationThemeMode.Appearance,
+            trailing =
+                if (ui.mode == ApplicationThemeMode.Appearance) KitRowTrailing.Check
+                else KitRowTrailing.None,
+            onClick = { vm.onMode(ApplicationThemeMode.Appearance) },
+        )
+        KitRow(
+            title = stringResource(Res.string.appThemeLucent),
+            selected = ui.enabled && ui.theme == AppTheme.Lucent,
+            trailing =
+                if (ui.enabled && ui.theme == AppTheme.Lucent) KitRowTrailing.Check
+                else KitRowTrailing.None,
+            onClick = { vm.onTheme(AppTheme.Lucent) },
+        )
+        KitRow(
+            title = stringResource(Res.string.appThemeClaude),
+            selected = ui.enabled && ui.theme == AppTheme.Claude,
+            trailing =
+                if (ui.enabled && ui.theme == AppTheme.Claude) KitRowTrailing.Check
+                else KitRowTrailing.None,
+            onClick = { vm.onTheme(AppTheme.Claude) },
+        )
+    }
+}
+
+@Composable
+private fun AppThemeComfort(ui: AppThemeUi, vm: AppThemeViewModel, gutter: Modifier) {
+    if (!ui.enabled) return
+    KitSectionLabel(stringResource(Res.string.appThemeBrightness))
+    Box(gutter) {
+        KitSegmented(
+            segments = listOf(
+                KitSegment(AppThemeBrightness.System, stringResource(Res.string.appThemeSystem)),
+                KitSegment(AppThemeBrightness.Light, stringResource(Res.string.appThemeLight)),
+                KitSegment(AppThemeBrightness.Dark, stringResource(Res.string.appThemeDark)),
+            ),
+            selected = ui.brightness,
+            semanticsLabel = stringResource(Res.string.appThemeBrightness),
+            modifier = Modifier.testTag("app-theme-brightness"),
+            onChange = vm::onBrightness,
+        )
+    }
+    KitSectionLabel(stringResource(Res.string.appThemeTextSize))
+    Box(gutter) {
+        KitSegmented(
+            segments = listOf(
+                KitSegment(AppTextSize.Smallest, stringResource(Res.string.appThemeSmallest)),
+                KitSegment(AppTextSize.Small, stringResource(Res.string.appThemeSmall)),
+                KitSegment(AppTextSize.Normal, stringResource(Res.string.appThemeNormal)),
+                KitSegment(AppTextSize.Large, stringResource(Res.string.appThemeLarge)),
+            ),
+            selected = ui.textSize,
+            semanticsLabel = stringResource(Res.string.appThemeTextSize),
+            modifier = Modifier.testTag("app-theme-text-size"),
+            onChange = vm::onTextSize,
+        )
+    }
+    KitSectionLabel(stringResource(Res.string.appThemeMotion))
+    Box(gutter) {
+        KitSegmented(
+            segments = listOf(
+                KitSegment(MotionLevel.Calm, stringResource(Res.string.appThemeMotionCalm)),
+                KitSegment(MotionLevel.Off, stringResource(Res.string.appThemeMotionOff)),
+            ),
+            selected = ui.motion,
+            semanticsLabel = stringResource(Res.string.appThemeMotion),
+            modifier = Modifier.testTag("app-theme-motion"),
+            onChange = vm::onMotion,
+        )
+    }
+    KitSwitchRow(
+        title = stringResource(Res.string.appThemeHaptics),
+        checked = ui.haptics,
+        onCheckedChange = vm::onHaptics,
+    )
+    KitGroupNote(
+        stringResource(
+            if (ui.theme == AppTheme.Lucent) Res.string.appThemeLucentNote
+            else Res.string.appThemeClaudeNote
+        ),
+        gutter,
+    )
 }

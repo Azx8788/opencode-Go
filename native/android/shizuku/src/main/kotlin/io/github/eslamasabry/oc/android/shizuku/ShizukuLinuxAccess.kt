@@ -7,6 +7,8 @@ import java.io.File
 public object ShizukuLinuxAccess {
     @Volatile private var active = false
 
+    private const val MARKER_BYTES = 32
+
     /**
      * Mirrors the phone server lifecycle without making :android:linux depend on :android:shizuku.
      * The old runtime blocks the guest socket when the selected sandbox tier is Landlock.
@@ -40,7 +42,7 @@ public object ShizukuLinuxAccess {
         val text =
             try {
                 marker.inputStream().use { input ->
-                    val bytes = ByteArray(32)
+                    val bytes = ByteArray(MARKER_BYTES)
                     val read = input.read(bytes)
                     if (read > 0) String(bytes, 0, read, Charsets.US_ASCII) else ""
                 }

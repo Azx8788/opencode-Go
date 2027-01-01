@@ -29,8 +29,10 @@ class SettingsReachTest {
                 MutableStateFlow(facts),
                 FakeChoices(),
                 openers,
-                notifications = FakeNotifications(),
-            )
+                ports = SettingsPresenterPorts(
+                    notifications = FakeNotifications(),
+            ),
+        )
 
         fun settle() = scope.runCurrent()
     }

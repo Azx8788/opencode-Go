@@ -195,9 +195,14 @@ object ExportedSurface {
                             a["android:grantUriPermissions"] == "true" &&
                             DOCUMENTS_ACTION in actions
                     when {
-                        c.tag() == "provider" && !documentsProvider -> out += Finding("SURFACE-PROVIDER", "$name: a provider is never exported")
+                        c.tag() == "provider" && !documentsProvider ->
+                            out += Finding("SURFACE-PROVIDER", "$name: a provider is never exported")
                         c.tag() == "provider" || name in exportedByName || widget || guarded -> Unit
-                        else -> out += Finding("SURFACE-EXPORTED", "$name is exported but is not in plan 16 §1.8.1's exported list")
+                        else ->
+                            out += Finding(
+                                "SURFACE-EXPORTED",
+                                "$name is exported but is not in plan 16 §1.8.1's exported list",
+                            )
                     }
                 }
                 if (name == ".MainActivity") {

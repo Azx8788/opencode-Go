@@ -1,12 +1,15 @@
 package io.github.eslamasabry.oc.android.shizuku
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShizukuCommandPolicyTest {
     @Test fun `B-SHIZUKU-325 fixed queries are direct reads including diagnostic`() {
         for (command in listOf("id", "getprop ro.build.version.release", "ls -la /sdcard", "cat /proc/version",
-                "dumpsys battery", "pm list packages", "cmd package list packages", "settings get global airplane_mode_on",
+                "dumpsys battery", "pm list packages", "cmd package list packages",
+                "settings get global airplane_mode_on",
                 ShizukuCommandPolicy.DIAGNOSTIC)) {
             assertTrue(command, ShizukuCommandPolicy.isSafeReadOnly(command))
             assertEquals(command, ShizukuCommandPolicy.Risk.GREEN, ShizukuCommandPolicy.inspect(command).risk)
@@ -50,11 +53,15 @@ class ShizukuCommandPolicyTest {
     }
 
     @Test fun `B-SHIZUKU-330 advanced mode auto runs reviewed green blue yellow but never red`() {
-        for (command in listOf("id", "sleep 10", "settings put global airplane_mode_on 1", "appops set com.example CAMERA allow")) {
+        val yellow =
+            listOf("id", "sleep 10", "settings put global airplane_mode_on 1", "appops set com.example CAMERA allow")
+        for (command in yellow) {
             val decision = ShizukuCommandPolicy.inspect(command)
             assertTrue(command, ShizukuCommandPolicy.admission(decision, false, true, 10).automatic)
         }
-        for (command in listOf("rm file", "am force-stop com.example", "su -c id", "sh -c id", "echo ok > file", "unknown-command")) {
+        val red =
+            listOf("rm file", "am force-stop com.example", "su -c id", "sh -c id", "echo ok > file", "unknown-command")
+        for (command in red) {
             val admission = ShizukuCommandPolicy.admission(ShizukuCommandPolicy.inspect(command), true, true, 10)
             assertFalse(command, admission.automatic)
             assertEquals(command, 3, admission.allowDelaySeconds)

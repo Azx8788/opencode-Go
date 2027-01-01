@@ -2,6 +2,8 @@ package io.github.eslamasabry.oc.feature.settings.presentation
 
 import io.github.eslamasabry.oc.core.common.Outcome
 import io.github.eslamasabry.oc.engine.analytics.Analytics
+import io.github.eslamasabry.oc.engine.analytics.Reporting
+import io.github.eslamasabry.oc.engine.settings.walkthrough.AppearanceGuideMemory
 import io.github.eslamasabry.oc.engine.analytics.WhatWeCollect
 import kotlinx.coroutines.flow.StateFlow
 
@@ -125,3 +127,31 @@ public object NotificationKeys {
             QuietHours(start.toInt(), end.toInt())
         else null
 }
+
+/**
+ * The optional ports of [SettingsPresenter], grouped so its constructor stays small. A null port makes its
+ * page's state null; its row is already absent because the capability flags in [SettingsFacts] gate the rows.
+ */
+public data class SettingsPresenterPorts(
+    public val analytics: AnalyticsChoices? = null,
+    public val voice: VoiceSettings? = null,
+    public val notifications: NotificationSettings? = null,
+    public val updates: UpdateSettings? = null,
+    public val about: AboutFacts = AboutFacts(),
+    public val diagnostics: DiagnosticsExport? = null,
+    public val phrases: PhraseSettings? = null,
+    public val appearanceGuide: AppearanceGuideMemory? = null,
+    public val exitWhatsNew: () -> Unit = {},
+    public val localModels: LocalModelStorage? = null,
+    public val licenses: VoiceLicenseSource? = null,
+    public val serverPage: SettingsServerDoor? = null,
+    public val localData: LocalDataSettings? = null,
+    public val reporting: Reporting? = null,
+    public val crashOffer: CrashOfferSetting? = null,
+    public val memoryPreview: MemoryPreviewSetting? = null,
+    public val healthConsent: HealthConsentSetting? = null,
+    public val problemReport: ProblemReportSender? = null,
+    public val edgeDock: EdgeDockSetting? = null,
+    public val glassLabPort: GlassLabSetting? = null,
+    public val appLogMirror: AppLogMirrorSetting? = null,
+)

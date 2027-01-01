@@ -27,14 +27,7 @@ internal class ShizukuCommandOutput(limitBytes: Int) {
 
     /** Only the wrapper's first, length-limited stderr line may set the PID. */
     fun drainStderr(input: InputStream, onPid: (Int) -> Unit) {
-        val header = ByteArrayOutputStream()
-        while (header.size() < MAX_HEADER_BYTES) {
-            val byte = input.read()
-            if (byte < 0) break
-            header.write(byte)
-            if (byte == '\n'.code) break
-        }
-        val bytes = header.toByteArray()
+        val bytes = readHeader(input)
         val line = String(bytes, Charsets.US_ASCII)
         val match = Regex("OCRPID=([1-9][0-9]{0,9})\\n").matchEntire(line)
         val pid = match?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 1 }
@@ -42,8 +35,26 @@ internal class ShizukuCommandOutput(limitBytes: Int) {
         drain(input, stderr, stderrLimit)
     }
 
+    /** Reads at most [MAX_HEADER_BYTES] bytes, ending at EOF or the newline, without reading past either. */
+    private fun readHeader(input: InputStream): ByteArray {
+        val header = ByteArrayOutputStream()
+        var reading = true
+        var remaining = MAX_HEADER_BYTES
+        while (reading && remaining > 0) {
+            val byte = input.read()
+            if (byte < 0) {
+                reading = false
+            } else {
+                header.write(byte)
+                reading = byte != '\n'.code
+                remaining--
+            }
+        }
+        return header.toByteArray()
+    }
+
     private fun drain(input: InputStream, output: ByteArrayOutputStream, limit: Int) {
-        val buffer = ByteArray(4096)
+        val buffer = ByteArray(BUFFER_BYTES)
         while (true) {
             val count = input.read(buffer)
             if (count < 0) return
@@ -58,5 +69,8 @@ internal class ShizukuCommandOutput(limitBytes: Int) {
         if (retained < count) truncated = true
     }
 
-    companion object { private const val MAX_HEADER_BYTES = 64 }
+    companion object {
+        private const val MAX_HEADER_BYTES = 64
+        private const val BUFFER_BYTES = 4096
+    }
 }

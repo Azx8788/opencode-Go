@@ -11,7 +11,13 @@ package io.github.eslamasabry.oc.android.shizuku
  * behind a dialog that will never return a result.
  */
 internal class ShizukuPermissionRequest(val timeoutMs: Long = 30_000) {
-    data class Snapshot(val epoch: Long, val requestCode: Int?, val state: String, val reason: String?, val granted: Boolean?)
+    data class Snapshot(
+        val epoch: Long,
+        val requestCode: Int?,
+        val state: String,
+        val reason: String?,
+        val granted: Boolean?,
+    )
 
     private var epoch = 0L
     private var requestCode: Int? = null
@@ -94,22 +100,22 @@ internal class ShizukuPermissionRequest(val timeoutMs: Long = 30_000) {
      * Read the server's answer instead of trusting the last one. A revocation
      * made in the manager's list is reported, never silently kept as granted.
      */
-    @Synchronized fun sync(serverGranted: Boolean): Boolean {
-        if (serverGranted) {
-            if (state == "granted") return false
-            requestCode = null
-            state = "granted"
-            reason = null
-            granted = true
-            return true
+    @Synchronized fun sync(serverGranted: Boolean): Boolean =
+        when {
+            serverGranted && state != "granted" -> {
+                requestCode = null
+                state = "granted"
+                reason = null
+                granted = true
+                true
+            }
+            !serverGranted && state == "granted" -> {
+                requestCode = null
+                state = "not_requested"
+                reason = "permission_revoked"
+                granted = null
+                true
+            }
+            else -> false
         }
-        if (state == "granted") {
-            requestCode = null
-            state = "not_requested"
-            reason = "permission_revoked"
-            granted = null
-            return true
-        }
-        return false
-    }
 }

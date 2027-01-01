@@ -40,7 +40,15 @@ class P12FixSettingsTest {
         val choices = FakeChoices(prefs)
         val notifications = FakeNotifications()
         val openers = RecordingOpeners()
-        val p = SettingsPresenter(scope.backgroundScope, MutableStateFlow(facts), choices, openers, notifications = notifications)
+        val p = SettingsPresenter(
+                scope.backgroundScope,
+                MutableStateFlow(facts),
+                choices,
+                openers,
+                ports = SettingsPresenterPorts(
+                    notifications = notifications,
+            ),
+        )
 
         fun settle() = scope.runCurrent()
     }

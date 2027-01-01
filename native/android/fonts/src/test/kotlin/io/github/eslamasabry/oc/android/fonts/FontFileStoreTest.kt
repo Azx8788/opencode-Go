@@ -24,7 +24,8 @@ class FontFileStoreTest {
 
     @Test
     fun `B-FONT-301 a valid font is copied under chat_fonts with the legacy font suffix and can be deleted`() {
-        val store = FontFileStore(File(temp.root, "files")) { it.length() == 4L && it.readBytes().all { b -> b.toInt() == 1 } }
+        val store =
+        FontFileStore(File(temp.root, "files")) { it.length() == 4L && it.readBytes().all { b -> b.toInt() == 1 } }
         assertNull(store.store(id, stream(4)))
         val file = File(File(temp.root, "files/chat_fonts"), "$id.font")
         assertTrue(file.isFile)

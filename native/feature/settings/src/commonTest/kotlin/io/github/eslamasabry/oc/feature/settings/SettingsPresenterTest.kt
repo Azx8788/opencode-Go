@@ -48,10 +48,12 @@ class SettingsPresenterTest {
                 facts = this.facts,
                 choices = choices,
                 openers = openers,
-                analytics = analytics,
-                notifications = notifications,
-                updates = updates,
-            )
+                ports = SettingsPresenterPorts(
+                    analytics = analytics,
+                    notifications = notifications,
+                    updates = updates,
+            ),
+        )
 
         fun settle() = scope.runCurrent()
 

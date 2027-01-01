@@ -6,7 +6,9 @@
 >
 > **CI 实测（`workflow_dispatch`）**：`52788265777`（`main` @ `f7a8271ec`，custom tasks）**success** —— `:quality:test` 171/171、`:quality:secTest` 64/64、`:quality:compileAllTestSources` 运行、双 flavor `compileDebugKotlin` 成功；`52795326418`（`main` @ `00cfc172a`，fast lane）所有 job 通过（compile、72 MB preview APK、9 个 desktop 分片 7603 项、android unit 2351/2351、detekt job），但 summary **FAIL**：① **detekt ratchet 476 条新告警**（Phase 3 代码在 `dal` 从未跑 detekt，须修复，不得重新基线化/无故 `@Suppress`）；② `feature/updates` `UpdatesViewModelTest` 6 项失败（夹具 URL 指向旧上游，已在 `1683478a8` 修复，待复跑）。首次 `52785070702` 暴露的 `ExportedSurfaceTest` 已在 `f7a8271ec` 修复（plan 16 CR16-20）。
 >
-> **尚未完成**：detekt 476 条清理与复跑全绿 fast lane、`native/reboot` 快进到 `main`、360dp en/zh 截图与真机 smoke、正式发布（未执行）。
+> **2027-01-01 detekt 债务清理（未提交，本地已验证）**：工作区已按“不得重新基线化、不得无故 `@Suppress`”修复全部 **476 条 detekt 新告警**；`native/tool/qa/detekt.sh --new-against origin/native/reboot` 全量 12 模块复核 **new 0**（`exit=0`），涉及 80 个修改文件 + 10 个新增拆分文件（详见 `docs/handoff/REPORT.md` §Phase 3 后续）。本地工具链（JDK 17/21、Android SDK `/root/android-sdk`、`tools/vendor/fetch.sh`）已就绪，Gradle 本地编译可用。**尚未提交/推送，也尚未派发新 CI 复跑。**
+>
+> **尚未完成**：提交并推送本轮 detekt 清理、复跑全绿 fast lane（含 `UpdatesViewModelTest` 6 项已随 `1683478a8` 修复）、`native/reboot` 快进到 `main`、360dp en/zh 截图与真机 smoke、正式发布（未执行）。
 >
 > 已实现 3.1 Shizuku（59 项）、3.2 字体（4+155 项）、3.3 Lucent/Claude 主题（217 项 + 设置页 416 通过/38 跳过）、3.4 SAF 私有存储（5 项）、3.5 日志镜像（8 项）；中英 `strings_phase3.xml` 各 80 键、`:tools:strings:test` 90/90、`:quality:scan` 133/133、`:ui:kit:compileAndroidMain` 成功。远程 `dal` 在本轮沙箱已不可达（无 SSH 密钥），后续以 GitHub CI 为准。
 

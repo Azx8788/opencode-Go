@@ -238,6 +238,18 @@
 - 风险/未决：detekt 476 条新告警需清理后才能取得全绿 fast lane；截图与真机证据未做；golden 参考图缺失仍按既有基线风险处理。
 - 证据：`dal:/tmp/p3v-kit.log`、`/tmp/p3u-diagnostics.log`、`/tmp/p3r-settings.log`、`/tmp/p3p-strings.log`、`/tmp/p3o-scan.log`；CI 链接见上；详见 `docs/handoff/PHASE3_HANDOFF.md` §2。
 
+## Phase 3 后续 — detekt 债务清零（2027-01-01，本地已验证，待提交与 CI 复跑）
+
+- 背景：`52795326418`（`main` @ `00cfc172a`）summary FAIL 的 detekt ratchet **476 条新告警**（`--new-against origin/native/reboot`，签名 ratchet）。按仓库规则**未重新基线化、未新增无故 `@Suppress`**，全部通过修代码/拆分模块清理。
+- 本地工具链已补齐：JDK 17/21（`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`）、Android SDK `/root/android-sdk`（`platform-tools`、`platforms;android-37.1`、`platforms;android-36`、`build-tools;37.0.0`）、`native/local.properties`（git 忽略）、`bash tools/vendor/fetch.sh`；移走损坏的 `/root/.gradle/init.gradle` 到 `/root/.gradle-backup/init.gradle.sandbox-bak`；`/root/.gradle/gradle.properties` 设 `org.gradle.jvmargs=-Xmx5g`、`org.gradle.workers.max=2`、`kotlin.compiler.execution.strategy=in-process`、`oc.test.forks=1`。
+- 验证：`bash native/tool/qa/detekt.sh --new-against origin/native/reboot :android:shizuku :ui:shell :ui:design :android:fonts :engine:settings :quality :android:storage :tools:strings :feature:settings :ui:kit :androidApp :android:diagnostics --report-dir /tmp/det_final` → **exit=0，12 个模块全部 `ok (new 0)`**；21 条冻结例外仍按 `tool/ci/detekt_exceptions_301.tsv` 记录，`:ui:kit` 为 0 of 9。
+- 主要重构（80 修改 + 10 新增文件，+2693/-3515）：
+  - `:android:shizuku` 226 → 0：`ShizukuController` 收敛为 facade，拆出 `ShizukuShared`、`ShizukuBroker`、`ShizukuJournalFiles`；`ShizukuSafetyOverlay` 拆为 `ShizukuSafetyOverlay`、`ShizukuOverlayPanel`、`ShizukuOverlayViews`、`ShizukuOverlayLabels`；降低 `ShizukuCommandService`、`ShizukuCommandPolicy`、`ShizukuOperationJournal`、`ShizukuNativeBridge` 复杂度并命名常量。
+  - `:ui:kit` 5 → 0：`KitThemeFonts.kt`（字体经 `LocalKitThemeFonts` 注入，避免主题入口参数膨胀）、`KitThemeResolve.kt`（主题解析/提供器分组）、`KitTheme` 瘦身；`KitTaskMark.drawMiniMark` 按状态拆分。
+  - `:feature:settings` 9 → 0：`SettingsPresenterPorts` 收敛 21 个可选端口并迁移全部调用点；`PreferenceChangeMapping.kt` 拆分 `PreferenceMapping.change`；`AppearanceBodyControls.kt`/`AppearanceHelpers.kt` 拆分外观页；`AppThemeScreen`、`ReportProblemPage`、`AppFontsScreen` 按职责拆分。
+  - 其余模块清零：`:ui:design`（`ApplicationThemes` 抽出 92 个 Palette 常量）、`:engine:settings`（拆出 `AppFontsCodec`）、`:android:diagnostics`（拆出 `LogFileSink.kt`）、`:android:fonts`、`:android:storage`（拆出 `DocumentPaths.kt`）、`:androidApp`（`AndroidAppFonts` 拆为 `FontFamilies`/`FontImportRun`/`FontDocuments`）、`:ui:shell`（`ShellDisplay` 合并 `ShellFonts`）、`:quality`、`:tools:strings`。
+- 状态：本地 detekt 已清零；Gradle 编译与核心测试复跑、提交推送 `main` 与新 CI fast lane 待完成（本段将在复跑后回填真实结论与链接）。
+
 ## 分支合并与单一主分支要求（Owner，2026-12-30）
 
 - 要求：把 `phase3/android-integration` 及尚存工作分支按依赖顺序合并进统一主分支，保留全部已完成工作，不 force push；之后 Phase 4–7 与修复统一在主分支提交，不再长期并行分叉；同步更新交接文档。

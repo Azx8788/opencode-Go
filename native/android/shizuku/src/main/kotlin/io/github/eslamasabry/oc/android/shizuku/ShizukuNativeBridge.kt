@@ -9,7 +9,10 @@ import android.os.Looper
 import android.os.Process
 import android.system.Os
 import android.system.OsConstants
+import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
+import android.system.ErrnoException
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -32,7 +35,26 @@ internal object ShizukuNativeBridge {
     private var endpoint: Endpoint? = null
     @Volatile private var liveRuntime: String? = null
     @Volatile private var liveInstance: String? = null
-    fun isCurrent(runtimeId: String, instance: String) = available && runtimeId == liveRuntime && instance == liveInstance
+    private const val RUNTIME_FILE_MAX = 80
+    private const val DESCRIPTOR_MAX = 1024
+    private const val SOCKET_PATH_MAX = 108
+    private const val PRIVATE_DIR_MODE = 0x1c0
+    private const val SOCKET_MODE = 0x180
+    private const val PERMISSION_MASK = 0x3f
+    private const val CLIENT_PERMITS = 4
+    private const val WORKERS = 2
+    private const val SERVE_TIMEOUT_MS = 15_000L
+    private const val PREPARE_TIMEOUT_MS = 42_000L
+    private const val READ_TIMEOUT_MS = 5000
+    private const val PRIOR_DESCRIPTOR_VERSION = 1
+
+    private fun closeAndThrow(value: Endpoint, error: Throwable): Nothing {
+        value.close()
+        throw error
+    }
+
+    fun isCurrent(runtimeId: String, instance: String): Boolean =
+        available && runtimeId == liveRuntime && instance == liveInstance
 
     @Synchronized fun start(context: Context, rootfs: File, blockedReason: String? = null) {
         ShizukuController.initialize(context)
@@ -51,13 +73,13 @@ internal object ShizukuNativeBridge {
             privateDirectory(config)
             val runtimeFile = File(config, "shizuku-runtime-id")
             val runtimeId = if (runtimeFile.exists()) {
-                safeFile(runtimeFile, 80)
+                safeFile(runtimeFile, RUNTIME_FILE_MAX)
                 runtimeFile.readText().trim().also { check(it.matches(Regex("[a-f0-9-]{36}"))) }
             } else UUID.randomUUID().toString().also { ShizukuOperationJournal.atomicFile(runtimeFile, "$it\n") }
             val socketDir = File(canonical, "tmp/.oc-shizuku")
-            ShizukuBridgeDirectory.prepare(socketDir, ::privateDirectory) { safeFile(it, 80) }
+            ShizukuBridgeDirectory.prepare(socketDir, ::privateDirectory) { safeFile(it, RUNTIME_FILE_MAX) }
             val file = File(socketDir, "s")
-            check(file.path.toByteArray(Charsets.UTF_8).size < 108)
+            check(file.path.toByteArray(Charsets.UTF_8).size < SOCKET_PATH_MAX)
             // The main app is the only socket owner. A cold start may leave its old filesystem inode.
             if (file.exists()) {
                 val info = Os.lstat(file.path)
@@ -65,8 +87,22 @@ internal object ShizukuNativeBridge {
                 check(file.delete())
             }
             val value = Endpoint(file, File(config, "shizuku-bridge.json"), runtimeId)
-            try { value.start(); endpoint = value; liveRuntime = runtimeId; liveInstance = value.instance; available = true; reason = null }
-            catch (error: Exception) { value.close(); throw error }
+            try {
+                value.start()
+                endpoint = value
+                liveRuntime = runtimeId
+                liveInstance = value.instance
+                available = true
+                reason = null
+            } catch (error: IOException) {
+                closeAndThrow(value, error)
+            } catch (error: JSONException) {
+                closeAndThrow(value, error)
+            } catch (error: IllegalStateException) {
+                closeAndThrow(value, error)
+            } catch (error: ErrnoException) {
+                closeAndThrow(value, error)
+            }
         } catch (_: Exception) {
             available = false
             liveRuntime = null
@@ -91,20 +127,24 @@ internal object ShizukuNativeBridge {
         check(file.canonicalFile == file.absoluteFile)
         val info = Os.lstat(file.path)
         check(OsConstants.S_ISDIR(info.st_mode) && info.st_uid == Process.myUid())
-        Os.chmod(file.path, 0x1c0)
+        Os.chmod(file.path, PRIVATE_DIR_MODE)
     }
     private fun safeFile(file: File, max: Int) {
         val info = Os.lstat(file.path)
-        check(OsConstants.S_ISREG(info.st_mode) && info.st_uid == Process.myUid() && info.st_nlink == 1L && info.st_size in 1..max.toLong())
-        check(info.st_mode and 0x3f == 0)
+        check(
+            OsConstants.S_ISREG(info.st_mode) && info.st_uid == Process.myUid() &&
+                info.st_nlink == 1L && info.st_size in 1..max.toLong(),
+        )
+        check(info.st_mode and PERMISSION_MASK == 0)
     }
 
     private class Endpoint(private val file: File, private val descriptor: File, private val runtimeId: String) {
         private val listener = LocalSocket()
         private var server: LocalServerSocket? = null
-        private val workers = Executors.newFixedThreadPool(2) { task -> Thread(task, "shizuku-bridge").apply { isDaemon = true } }
+        private val workers =
+            Executors.newFixedThreadPool(WORKERS) { task -> Thread(task, "shizuku-bridge").apply { isDaemon = true } }
         private val clients = ConcurrentHashMap.newKeySet<LocalSocket>()
-        private val permits = Semaphore(4)
+        private val permits = Semaphore(CLIENT_PERMITS)
         private val main = Handler(Looper.getMainLooper())
         val instance = UUID.randomUUID().toString()
         @Volatile private var active = false
@@ -112,33 +152,49 @@ internal object ShizukuNativeBridge {
 
         fun start() {
             if (descriptor.exists()) {
-                safeFile(descriptor, 1024)
+                safeFile(descriptor, DESCRIPTOR_MAX)
                 val prior = JSONObject(descriptor.readText())
-                check(prior.getInt("protocolVersion") == 1 && prior.getString("runtimeId") == runtimeId && prior.getString("socketPath") == GUEST_SOCKET)
+                check(
+                    prior.getInt("protocolVersion") == PRIOR_DESCRIPTOR_VERSION &&
+                        prior.getString("runtimeId") == runtimeId &&
+                        prior.getString("socketPath") == GUEST_SOCKET,
+                )
             }
             listener.bind(LocalSocketAddress(file.path, LocalSocketAddress.Namespace.FILESYSTEM))
             bound = true
-            Os.chmod(file.path, 0x180)
+            Os.chmod(file.path, SOCKET_MODE)
             server = LocalServerSocket(listener.fileDescriptor)
             ShizukuOperationJournal.atomicFile(descriptor, JSONObject().put("protocolVersion", ShizukuProtocol.VERSION)
                 .put("socketPath", GUEST_SOCKET).put("runtimeId", runtimeId).put("bridgeInstance", instance).toString())
             active = true
             Thread({
                 while (active) {
-                    val client = try { server!!.accept() } catch (_: Exception) { break }
-                    if (!permits.tryAcquire()) { client.close(); continue }
-                    clients.add(client)
-                    try { workers.execute { serve(client) } }
-                    catch (_: Exception) { release(client) }
+                    if (!acceptOne()) break
                 }
             }, "shizuku-accept").apply { isDaemon = true; start() }
+        }
+
+        /** Accepts one client; false ends the accept loop because the server socket closed. */
+        private fun acceptOne(): Boolean {
+            val client = try { server!!.accept() } catch (_: Exception) { return false }
+            if (permits.tryAcquire()) {
+                clients.add(client)
+                try {
+                    workers.execute { serve(client) }
+                } catch (_: Exception) {
+                    release(client)
+                }
+            } else {
+                platformCall { client.close() }
+            }
+            return true
         }
 
         private fun serve(client: LocalSocket) {
             val done = AtomicBoolean(false)
             val timeout = Runnable { done.set(true); release(client) }
             // A prepare request may wait for the server's 30s UserService startup.
-            main.postDelayed(timeout, 15_000)
+            main.postDelayed(timeout, SERVE_TIMEOUT_MS)
             fun reply(value: JSONObject) {
                 if (!done.compareAndSet(false, true)) return
                 try { workers.execute {
@@ -153,7 +209,7 @@ internal object ShizukuNativeBridge {
             }
             try {
                 check(client.peerCredentials.uid == Process.myUid())
-                client.soTimeout = 5000
+                client.soTimeout = READ_TIMEOUT_MS
                 val input = DataInputStream(client.inputStream)
                 val size = input.readInt()
                 check(size in 1..ShizukuProtocol.MAX_REQUEST_BYTES)
@@ -161,11 +217,14 @@ internal object ShizukuNativeBridge {
                 val text = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
                 val request = JSONObject(text)
-                if (!active || request.getString("bridgeInstance") != instance) { reply(ShizukuProtocol.error("bridge_instance_changed")); return }
+                if (!active || request.getString("bridgeInstance") != instance) {
+                    reply(ShizukuProtocol.error("bridge_instance_changed"))
+                    return
+                }
                 if (request.optString("method") == "prepare") {
                     // Allow server-side UserService startup to finish its 30s budget.
                     main.removeCallbacks(timeout)
-                    main.postDelayed(timeout, 42_000)
+                    main.postDelayed(timeout, PREPARE_TIMEOUT_MS)
                 }
                 ShizukuController.bridge(request, runtimeId, ::reply)
             } catch (_: Exception) {
@@ -184,7 +243,7 @@ internal object ShizukuNativeBridge {
             workers.shutdownNow()
             if (bound) platformCall { file.delete() }
             platformCall {
-                safeFile(descriptor, 1024)
+                safeFile(descriptor, DESCRIPTOR_MAX)
                 if (JSONObject(descriptor.readText()).getString("bridgeInstance") == instance) descriptor.delete()
             }
         }

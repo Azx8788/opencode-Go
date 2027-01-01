@@ -22,6 +22,8 @@ import io.github.eslamasabry.oc.ui.kit.platform.androidKitSecureWindow
 import io.github.eslamasabry.oc.ui.routes.AppRoute
 import io.github.eslamasabry.oc.ui.routes.ChatsRoute
 import io.github.eslamasabry.oc.ui.shell.App
+import io.github.eslamasabry.oc.ui.shell.ShellDisplay
+import io.github.eslamasabry.oc.ui.shell.ShellFonts
 import io.github.eslamasabry.opencode_mobile.graph.AppLocale
 import io.github.eslamasabry.opencode_mobile.graph.AppNoticesAccessors
 import io.github.eslamasabry.opencode_mobile.graph.termuxRetired
@@ -106,10 +108,7 @@ class MainActivity : ComponentActivity() {
                             graph.shell,
                             platform,
                             graph.metroViewModelFactory,
-                            appearance,
-                            AppLocale.applied,
-                            appFontFamily = appFontFamily,
-                            chatFontFamily = chatFontFamily,
+                            ShellDisplay(appearance, AppLocale.applied, ShellFonts(appFontFamily, chatFontFamily)),
                             windowContent = { shell ->
                                 UpdateNoticeHost((graph as UpdateNoticeAccessors).updateNotices) {
                                     IncomingShareHost(platformHub.incomingShare, shell)

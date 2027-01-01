@@ -43,7 +43,7 @@ class S31ConversationsTest {
                     val scope = rememberCoroutineScope()
                     val p = remember {
                         SettingsPresenter(
-                                scope,
+                    scope,
                                 MutableStateFlow(phoneFacts().copy(phraseChips = true, transcriptDisplay = true)),
                                 choices,
                                 RecordingOpeners(),

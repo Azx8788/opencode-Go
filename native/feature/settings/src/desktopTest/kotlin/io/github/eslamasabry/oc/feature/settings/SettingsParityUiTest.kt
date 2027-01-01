@@ -55,7 +55,15 @@ class SettingsParityUiTest {
         setContent {
             SettingsThemed(locale = locale) {
                 val scope = rememberCoroutineScope()
-                val p = remember { SettingsPresenter(scope, facts, choices, openers, diagnostics = export).also { presenter = it } }
+                val p = remember { SettingsPresenter(
+                scope,
+                facts,
+                choices,
+                openers,
+                ports = SettingsPresenterPorts(
+                    diagnostics = export,
+            ),
+        ).also { presenter = it } }
                 val state by p.state.collectAsState()
                 SettingsScreen(state, p)
             }

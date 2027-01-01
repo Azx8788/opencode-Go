@@ -57,23 +57,37 @@ public data class ApplicationThemeSettings(
         public const val MAX_CHARS: Int = 4096
         public val Defaults: ApplicationThemeSettings = ApplicationThemeSettings()
 
-        public fun decode(raw: String?): ApplicationThemeSettings {
-            if (raw == null || raw.length > MAX_CHARS) return Defaults
-            val data =
-                try {
-                    Json.parseToJsonElement(raw) as? JsonObject
-                } catch (_: IllegalArgumentException) {
-                    null
-                } ?: return Defaults
+        public fun decode(raw: String?): ApplicationThemeSettings =
+            raw?.takeIf { it.length <= MAX_CHARS }
+                ?.let { text ->
+                    val data =
+                        try {
+                            Json.parseToJsonElement(text) as? JsonObject
+                        } catch (_: IllegalArgumentException) {
+                            null
+                        }
+                    data?.let(::decodeObject)
+                }
+                ?: Defaults
+
+        private fun decodeObject(data: JsonObject): ApplicationThemeSettings? {
             fun string(key: String): String? = (data[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-            val mode = ApplicationVisualMode.entries.firstOrNull { it.wire == string("mode") } ?: return Defaults
-            val theme = ApplicationThemeChoice.entries.firstOrNull { it.wire == string("theme") } ?: return Defaults
-            val brightness =
-                ApplicationThemeBrightness.entries.firstOrNull { it.wire == string("brightness") } ?: return Defaults
-            val textSize = TextSize.entries.firstOrNull { it.wire == string("textSize") } ?: return Defaults
-            val motion = MotionLevel.entries.firstOrNull { it.wire == string("motion") } ?: return Defaults
-            val haptics = (data["haptics"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: return Defaults
-            return ApplicationThemeSettings(mode, theme, brightness, textSize, motion, haptics)
+            val mode = ApplicationVisualMode.entries.firstOrNull { it.wire == string("mode") }
+            val theme = ApplicationThemeChoice.entries.firstOrNull { it.wire == string("theme") }
+            val brightness = ApplicationThemeBrightness.entries.firstOrNull { it.wire == string("brightness") }
+            val textSize = TextSize.entries.firstOrNull { it.wire == string("textSize") }
+            val motion = MotionLevel.entries.firstOrNull { it.wire == string("motion") }
+            val haptics = (data["haptics"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+            val values = listOf(mode, theme, brightness, textSize, motion, haptics)
+            if (values.any { it == null }) return null
+            return ApplicationThemeSettings(
+                requireNotNull(mode),
+                requireNotNull(theme),
+                requireNotNull(brightness),
+                requireNotNull(textSize),
+                requireNotNull(motion),
+                requireNotNull(haptics),
+            )
         }
     }
 }

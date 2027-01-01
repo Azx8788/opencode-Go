@@ -23,13 +23,15 @@ import kotlinx.coroutines.test.runTest
 class S10AppearanceShapeTest {
     private fun TestScope.presenter(prefs: PersonalPrefs, styles: Boolean = true) =
         SettingsPresenter(
-            scope = backgroundScope,
-            facts = MutableStateFlow(phoneFacts().copy(surfaceStyles = styles)),
-            choices = FakeChoices(prefs),
-            openers = RecordingOpeners(),
-            analytics = FakeAnalytics(),
-            notifications = FakeNotifications(),
-            updates = FakeUpdates(UpdateFacts(current = "3.0.0", build = "10001")),
+                scope = backgroundScope,
+                facts = MutableStateFlow(phoneFacts().copy(surfaceStyles = styles)),
+                choices = FakeChoices(prefs),
+                openers = RecordingOpeners(),
+                ports = SettingsPresenterPorts(
+                    analytics = FakeAnalytics(),
+                    notifications = FakeNotifications(),
+                    updates = FakeUpdates(UpdateFacts(current = "3.0.0", build = "10001")),
+            ),
         )
 
     @Test

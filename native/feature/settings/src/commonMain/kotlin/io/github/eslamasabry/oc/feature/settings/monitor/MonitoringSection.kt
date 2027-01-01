@@ -11,7 +11,22 @@ import io.github.eslamasabry.oc.ui.kit.row.KitRowGroup
 import io.github.eslamasabry.oc.ui.kit.row.KitSectionLabel
 import io.github.eslamasabry.oc.ui.kit.row.KitSwitchRow
 import io.github.eslamasabry.oc.ui.kit.state.KitNotice
-import io.github.eslamasabry.oc.ui.words.res.*
+import io.github.eslamasabry.oc.ui.words.res.Res
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorCheckIn
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorCheckInDetail
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorChecking
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorCurrent
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorEnabled
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorExplanation
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorMinutes
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorOff
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorPaused
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorSaveFailed
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorUnavailable
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorWaiting
+import io.github.eslamasabry.oc.ui.words.res.andrMonitorWifi
+import io.github.eslamasabry.oc.ui.words.res.notifyNoServersDetail
+import io.github.eslamasabry.oc.ui.words.res.notifyNoServersTitle
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

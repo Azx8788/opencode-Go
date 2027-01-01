@@ -180,7 +180,10 @@ public class Preferences(
         is PreferenceChange.WaitMarks ->
             mapOf(K.WAIT_MARKS to change.value.wire.takeIf { change.value != WaitMarksChoice.Ink })
         is PreferenceChange.ApplicationTheme ->
-            mapOf(K.APPLICATION_THEME to change.value.encode().takeIf { change.value != ApplicationThemeSettings.Defaults })
+            mapOf(
+            K.APPLICATION_THEME to change.value.encode()
+                .takeIf { change.value != ApplicationThemeSettings.Defaults },
+        )
         is PreferenceChange.AppFonts -> mapOf(K.APP_FONTS to change.value.encode())
         else -> emptyMap()
     }

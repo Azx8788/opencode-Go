@@ -67,7 +67,15 @@ class ReportKeptUiTest {
         setContent {
             SettingsThemed(locale = "en") {
                 val scope = rememberCoroutineScope()
-                val p = remember { SettingsPresenter(scope, facts, choices, openers, problemReport = kept).also { presenter = it } }
+                val p = remember { SettingsPresenter(
+                scope,
+                facts,
+                choices,
+                openers,
+                ports = SettingsPresenterPorts(
+                    problemReport = kept,
+            ),
+        ).also { presenter = it } }
                 val state by p.state.collectAsState()
                 SettingsScreen(state, p)
             }

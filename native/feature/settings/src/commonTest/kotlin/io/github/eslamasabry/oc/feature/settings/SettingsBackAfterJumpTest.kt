@@ -41,9 +41,11 @@ class SettingsBackAfterJumpTest {
                 MutableStateFlow(phoneFacts().copy(localModelStorage = true)),
                 FakeChoices(),
                 openers,
-                appearanceGuide = AppearanceGuideMemory(memory),
-                exitWhatsNew = { left++ },
-            )
+                ports = SettingsPresenterPorts(
+                    appearanceGuide = AppearanceGuideMemory(memory),
+                    exitWhatsNew = { left++ },
+            ),
+        )
     }
 
     private fun visit(body: suspend TestScope.(Visit) -> Unit) = runTest {

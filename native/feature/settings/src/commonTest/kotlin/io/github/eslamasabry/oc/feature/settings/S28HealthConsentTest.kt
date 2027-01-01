@@ -45,11 +45,13 @@ class S28HealthConsentTest {
 
     private fun TestScope.presenter(health: FakeHealth) =
         SettingsPresenter(
-            scope = backgroundScope,
-            facts = MutableStateFlow(phoneFacts()),
-            choices = FakeChoices(),
-            openers = RecordingOpeners(),
-            healthConsent = health,
+                scope = backgroundScope,
+                facts = MutableStateFlow(phoneFacts()),
+                choices = FakeChoices(),
+                openers = RecordingOpeners(),
+                ports = SettingsPresenterPorts(
+                    healthConsent = health,
+            ),
         ).also { runCurrent() }
 
     @Test

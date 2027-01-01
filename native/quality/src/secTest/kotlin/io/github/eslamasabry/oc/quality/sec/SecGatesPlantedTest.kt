@@ -125,15 +125,29 @@ class SecGatesPlantedTest {
                 <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
             </provider>
         """.trimIndent()
-        assertClean(ExportedSurface.invariants(manifest(mainOk + "\n" + documents)), "a MANAGE_DOCUMENTS DocumentsProvider")
+        assertClean(
+            ExportedSurface.invariants(manifest(mainOk + "\n" + documents)),
+            "a MANAGE_DOCUMENTS DocumentsProvider",
+        )
         val unguarded = documents.replace(" android:permission=\"android.permission.MANAGE_DOCUMENTS\"", "")
         val foreign = documents.replace("android.permission.MANAGE_DOCUMENTS", "android.permission.INTERNET")
-        val noFilter = documents.replace("<intent-filter><action android:name=\"android.content.action.DOCUMENTS_PROVIDER\" /></intent-filter>", "")
+        val noFilter =
+            documents.replace(
+                "<intent-filter><action android:name=\"android.content.action.DOCUMENTS_PROVIDER\" /></intent-filter>",
+                "",
+            )
         val noGrant = documents.replace("android:grantUriPermissions=\"true\"", "android:grantUriPermissions=\"false\"")
-        listOf("no permission" to unguarded, "not system-only" to foreign, "not a DocumentsProvider" to noFilter, "no URI grants" to noGrant)
-            .forEach { (why, xml) ->
-                assertTrue("SURFACE-PROVIDER" in ids(ExportedSurface.invariants(manifest(mainOk + "\n" + xml))), "an exported provider ($why) passed")
-            }
+        val rejected =
+            listOf(
+                "no permission" to unguarded,
+                "not system-only" to foreign,
+                "not a DocumentsProvider" to noFilter,
+                "no URI grants" to noGrant,
+            )
+        rejected.forEach { (why, xml) ->
+            val findings = ids(ExportedSurface.invariants(manifest(mainOk + "\n" + xml)))
+            assertTrue("SURFACE-PROVIDER" in findings, "an exported provider ($why) passed")
+        }
     }
 
     @Test

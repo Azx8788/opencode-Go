@@ -141,7 +141,8 @@ class PreferencesChoicesTest {
             scope.runCurrent()
             assertEquals(settings.encode(), (store.get("oc.applicationTheme") as PrefValue.Str).value)
             assertEquals(AppTheme.Lucent, PreferenceMapping.appearance(prefs.value.value).applicationTheme)
-            assertEquals(AppThemeBrightness.Dark, PreferenceMapping.appearance(prefs.value.value).applicationThemeBrightness)
+            val mapped = PreferenceMapping.appearance(prefs.value.value)
+        assertEquals(AppThemeBrightness.Dark, mapped.applicationThemeBrightness)
             assertEquals(AppTextSize.Large, PreferenceMapping.appearance(prefs.value.value).applicationThemeTextSize)
             assertEquals(false, PreferenceMapping.appearance(prefs.value.value).applicationThemeHaptics)
         }

@@ -30,7 +30,10 @@ public interface ShizukuActions {
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-public class ShizukuViewModel(private val port: ShizukuPort, private val nav: AppNavigator) : ViewModel(), ShizukuActions {
+public class ShizukuViewModel(
+    private val port: ShizukuPort,
+    private val nav: AppNavigator,
+) : ViewModel(), ShizukuActions {
     private val failed = MutableStateFlow(false)
     public val state: StateFlow<ShizukuUi> = combine(port.status, failed, ::ShizukuUi)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ShizukuUi(port.status.value))

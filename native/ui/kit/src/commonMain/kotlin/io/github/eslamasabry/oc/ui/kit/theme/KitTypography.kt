@@ -87,7 +87,8 @@ private fun arabicFace(weight: Int): FontResource =
 
 private fun variation(weight: Int) = FontVariation.Settings(FontVariation.weight(weight))
 
-/** One `TextStyle` per role, built once per (fonts, locale, application theme). Proportional leading = Flutter's default distribution. */
+/** One `TextStyle` per role, built once per (fonts, locale, application theme).
+ * Proportional leading matches Flutter's default distribution. */
 @Immutable
 public class KitTypography internal constructor(
     private val fonts: KitFontFamilies,
@@ -125,6 +126,7 @@ public class KitTypography internal constructor(
 
     private companion object {
         /** Claude's paper/ink voice: titles and prose use the serif face; controls stay sans. */
-        val SERIF_ROLES: Set<TypeRole> = setOf(TypeRole.LargeTitle, TypeRole.Title, TypeRole.Headline, TypeRole.Body, TypeRole.RowTitle)
+        val SERIF_ROLES: Set<TypeRole> =
+        setOf(TypeRole.LargeTitle, TypeRole.Title, TypeRole.Headline, TypeRole.Body, TypeRole.RowTitle)
     }
 }

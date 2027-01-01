@@ -49,7 +49,15 @@ class S26DoorsUiTest {
                 val scope = rememberCoroutineScope()
                 val p =
                     remember {
-                        SettingsPresenter(scope, MutableStateFlow(phoneFacts()), FakeChoices(), openers, memoryPreview = memory)
+                        SettingsPresenter(
+                scope,
+                MutableStateFlow(phoneFacts()),
+                FakeChoices(),
+                openers,
+                ports = SettingsPresenterPorts(
+                    memoryPreview = memory,
+            ),
+        )
                             .also { presenter = it }
                     }
                 val state by p.state.collectAsState()

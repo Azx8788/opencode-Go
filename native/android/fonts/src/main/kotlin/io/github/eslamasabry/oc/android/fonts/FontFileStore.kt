@@ -45,40 +45,7 @@ class FontFileStore(
         val target = fileFor(id)
         val temp = File(directory, "$id.tmp")
         return try {
-            if (!directory.exists() && !directory.mkdirs()) return AppFontFailure.ImportFailed
-            var total = 0L
-            val buffer = ByteArray(64 * 1024)
-            FileOutputStream(temp).use { out ->
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    if (read == 0) continue
-                    total += read
-                    if (total > AppFontsState.MAX_BYTES) {
-                        temp.delete()
-                        return AppFontFailure.TooLarge
-                    }
-                    out.write(buffer, 0, read)
-                }
-                out.flush()
-            }
-            if (total <= 0L) {
-                temp.delete()
-                return AppFontFailure.InvalidFile
-            }
-            if (!validateFont(temp)) {
-                temp.delete()
-                return AppFontFailure.InvalidFile
-            }
-            if (target.exists()) {
-                temp.delete()
-                return AppFontFailure.ImportFailed
-            }
-            if (!temp.renameTo(target)) {
-                temp.delete()
-                return AppFontFailure.ImportFailed
-            }
-            null
+            importInto(target, temp, input)
         } catch (_: IOException) {
             temp.delete()
             AppFontFailure.ImportFailed
@@ -94,6 +61,40 @@ class FontFileStore(
         }
     }
 
+    private fun importInto(target: File, temp: File, input: InputStream): AppFontFailure? {
+        val ready = directory.exists() || directory.mkdirs()
+        val total = if (ready) copyBounded(input, temp) else null
+        val failure =
+            when {
+                !ready -> AppFontFailure.ImportFailed
+                total == null -> AppFontFailure.TooLarge
+                total <= 0L -> AppFontFailure.InvalidFile
+                !validateFont(temp) -> AppFontFailure.InvalidFile
+                target.exists() -> AppFontFailure.ImportFailed
+                !temp.renameTo(target) -> AppFontFailure.ImportFailed
+                else -> null
+            }
+        if (failure != null) temp.delete()
+        return failure
+    }
+
+    /** Streams [input] into [temp], returning the byte count, or null as soon as the size cap is exceeded. */
+    private fun copyBounded(input: InputStream, temp: File): Long? {
+        var total = 0L
+        FileOutputStream(temp).use { out ->
+            val buffer = ByteArray(BUFFER_BYTES)
+            var read = input.read(buffer)
+            while (read >= 0) {
+                total += read.coerceAtLeast(0)
+                if (total > AppFontsState.MAX_BYTES) return null
+                if (read > 0) out.write(buffer, 0, read)
+                read = input.read(buffer)
+            }
+            out.flush()
+        }
+        return total
+    }
+
     fun delete(id: String): Boolean {
         if (!AppFontsState.validId(id)) return false
         return try {
@@ -105,22 +106,30 @@ class FontFileStore(
     }
 
     companion object {
+        private const val BUFFER_BYTES = 64 * 1024
+
         /** Android's real font parser plus the SFNT table check (a malformed file never enters the library). */
         fun androidFontValid(file: File): Boolean {
-            if (!file.isFile || file.length() !in 1L..AppFontsState.MAX_BYTES) return false
+            val sized = file.isFile && file.length() in 1L..AppFontsState.MAX_BYTES
             val bytes =
-                try {
-                    file.readBytes()
-                } catch (_: Throwable) {
-                    return false
+                if (sized) {
+                    try {
+                        file.readBytes()
+                    } catch (_: Throwable) {
+                        null
+                    }
+                } else {
+                    null
                 }
-            if (!FontTableCheck.hasFontTables(bytes)) return false
-            return try {
+            return bytes != null && FontTableCheck.hasFontTables(bytes) && parses(file)
+        }
+
+        private fun parses(file: File): Boolean =
+            try {
                 Typeface.Builder(file).build() != null
             } catch (_: Throwable) {
                 false
             }
-        }
     }
 }
 

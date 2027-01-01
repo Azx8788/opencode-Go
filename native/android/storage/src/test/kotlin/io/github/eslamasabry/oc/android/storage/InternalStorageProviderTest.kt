@@ -46,7 +46,7 @@ class InternalStorageProviderTest {
         provider = Robolectric.buildContentProvider(InternalStorageProvider::class.java).create(info).get()
     }
 
-    private fun Cursor.rows(): List<Map<String, Any?>> {
+    fun Cursor.rows(): List<Map<String, Any?>> {
         val out = mutableListOf<Map<String, Any?>>()
         while (moveToNext()) {
             val row = mutableMapOf<String, Any?>()
@@ -76,7 +76,10 @@ class InternalStorageProviderTest {
             (0 until cursor.columnCount).map { cursor.getColumnName(it) },
         )
         cursor.moveToFirst()
-        assertEquals(InternalStorageProvider.ROOT_ID, cursor.getString(cursor.getColumnIndexOrThrow(Root.COLUMN_ROOT_ID)))
+        assertEquals(
+            InternalStorageProvider.ROOT_ID,
+            cursor.getString(cursor.getColumnIndexOrThrow(Root.COLUMN_ROOT_ID)),
+        )
         assertEquals(
             InternalStorageProvider.ROOT_ID,
             cursor.getString(cursor.getColumnIndexOrThrow(Root.COLUMN_DOCUMENT_ID)),
@@ -98,7 +101,8 @@ class InternalStorageProviderTest {
         File(app.filesDir, ".oc-backup-staging").mkdirs()
         File(app.filesDir, ".oc-backup-staging/hidden.zip").writeText("zip")
 
-        val doc = provider.queryDocument("tree/notes.txt", arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_MIME_TYPE))
+        val projection = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_MIME_TYPE)
+        val doc = provider.queryDocument("tree/notes.txt", projection)
         doc.moveToFirst()
         assertEquals("notes.txt", doc.getString(0))
         assertEquals("5", doc.getString(1))
@@ -162,8 +166,12 @@ class InternalStorageProviderTest {
 
         provider.deleteDocument("final.txt")
         assertFalse(File(app.filesDir, "final.txt").exists())
-        assertFailsWith<FileNotFoundException> { provider.createDocument(InternalStorageProvider.ROOT_ID, "text/plain", "..") }
-        assertFailsWith<FileNotFoundException> { provider.createDocument(InternalStorageProvider.ROOT_ID, "text/plain", "a/b") }
+        assertFailsWith<FileNotFoundException> {
+            provider.createDocument(InternalStorageProvider.ROOT_ID, "text/plain", "..")
+        }
+        assertFailsWith<FileNotFoundException> {
+            provider.createDocument(InternalStorageProvider.ROOT_ID, "text/plain", "a/b")
+        }
         assertFailsWith<FileNotFoundException> {
             provider.createDocument(InternalStorageProvider.ROOT_ID, "text/plain", ".oc-backup-staging")
         }

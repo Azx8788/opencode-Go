@@ -38,12 +38,10 @@ class LogFileMirrorTest {
         val mirror =
             LogFileMirror(
                 privateDir = dir,
-                publicDir = { null },
-                publicPathLabel = "/tmp/public",
-                allFilesGranted = { false },
+                public = LogFileMirror.PublicMirror({ null }, "/tmp/public", { false }),
                 clock = clock,
                 runId = "run-1",
-                maxFileBytes = 120,
+                limits = LogFileMirror.Limits(maxFileBytes = 120),
             )
         mirror.write(entry("first line"))
         mirror.write(entry("second\nline", Severity.Warn, ErrorShape("IllegalState", listOf("A.f(1)", "B.g(2)"))))
@@ -84,9 +82,7 @@ class LogFileMirrorTest {
         val mirror =
             LogFileMirror(
                 privateDir = dir,
-                publicDir = { null },
-                publicPathLabel = "/tmp/public",
-                allFilesGranted = { false },
+                public = LogFileMirror.PublicMirror({ null }, "/tmp/public", { false }),
                 clock = clock,
                 runId = "run-1",
             )
@@ -107,9 +103,12 @@ class LogFileMirrorTest {
         val mirror =
             LogFileMirror(
                 privateDir = privateDir,
-                publicDir = { if (granted) publicDir else null },
-                publicPathLabel = publicDir.absolutePath,
-                allFilesGranted = { granted },
+                public =
+                    LogFileMirror.PublicMirror(
+                        { if (granted) publicDir else null },
+                        publicDir.absolutePath,
+                        { granted },
+                    ),
                 clock = clock,
                 runId = "run-2",
             )
@@ -135,9 +134,7 @@ class LogFileMirrorTest {
         val mirror2 =
             LogFileMirror(
                 privateDir = File(temp.root, "private2"),
-                publicDir = { broken },
-                publicPathLabel = broken.absolutePath,
-                allFilesGranted = { true },
+                public = LogFileMirror.PublicMirror({ broken }, broken.absolutePath, { true }),
                 clock = clock,
                 runId = "run-3",
             )
@@ -157,9 +154,7 @@ class LogFileMirrorTest {
         val mirror =
             LogFileMirror(
                 privateDir = privateDir,
-                publicDir = { publicRoot },
-                publicPathLabel = publicDir.absolutePath,
-                allFilesGranted = { publicRoot != null },
+                public = LogFileMirror.PublicMirror({ publicRoot }, publicDir.absolutePath, { publicRoot != null }),
                 clock = clock,
                 runId = "run-4",
             )
@@ -168,7 +163,10 @@ class LogFileMirrorTest {
         publicRoot = publicDir
         mirror.refreshPublic()
         val publicFile = publicDir.listFiles()!!.single { it.name.endsWith(".log") }
-        assertTrue(publicFile.readText().contains("before grant"), "today's private lines replay into a fresh public file")
+        assertTrue(
+            publicFile.readText().contains("before grant"),
+            "today's private lines replay into a fresh public file",
+        )
 
         clock.millis += 24L * 60 * 60 * 1000
         mirror.write(entry("next day"))
@@ -193,7 +191,8 @@ class LogFileMirrorTest {
         val link = File(temp.root, "link")
         Files.createSymbolicLink(link.toPath(), real.toPath())
         val privateDir = File(temp.root, "private")
-        val mirror = LogFileMirror(privateDir, { link }, link.path, { true }, FakeClock(0), "run-5")
+        val public = LogFileMirror.PublicMirror({ link }, link.path, { true })
+        val mirror = LogFileMirror(privateDir, public, FakeClock(0), "run-5")
         mirror.write(entry("private only"))
         assertFalse(mirror.status().publicEnabled)
         mirror.close()
@@ -207,7 +206,8 @@ class LogFileMirrorTest {
         val shared = File(temp.root, "public")
         val clock = FakeClock(System.currentTimeMillis())
         var granted = false
-        val mirror = LogFileMirror(privateDir, { shared.takeIf { granted } }, shared.path, { granted }, clock, "run-6")
+        val public = LogFileMirror.PublicMirror({ shared.takeIf { granted } }, shared.path, { granted })
+        val mirror = LogFileMirror(privateDir, public, clock, "run-6")
         mirror.write(entry("yesterday"))
         clock.millis += 24L * 60 * 60 * 1000
         granted = true
@@ -222,7 +222,8 @@ class LogFileMirrorTest {
     fun `B-LOG-408 starting with permission mirrors each record once and preserves unrelated files`() {
         val shared = temp.newFolder("shared")
         val existing = File(shared, ".probe").apply { writeText("other app") }
-        val mirror = LogFileMirror(temp.newFolder("private"), { shared }, shared.path, { true }, FakeClock(0), "run-7")
+        val public = LogFileMirror.PublicMirror({ shared }, shared.path, { true })
+        val mirror = LogFileMirror(temp.newFolder("private"), public, FakeClock(0), "run-7")
         mirror.write(entry("first"))
         mirror.refreshPublic()
         mirror.write(entry("second"))
