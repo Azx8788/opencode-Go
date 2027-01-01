@@ -51,8 +51,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.eslamasabry.oc.ui.design.color.Accents
 import io.github.eslamasabry.oc.ui.design.color.PackId
+import io.github.eslamasabry.oc.ui.design.color.Packs
 import io.github.eslamasabry.oc.ui.design.color.ThemeResolver
+import io.github.eslamasabry.oc.ui.design.color.withPartner
+import io.github.eslamasabry.oc.ui.kit.theme.toColor
 import io.github.eslamasabry.oc.ui.design.generated.FlutterKitTokens
 import io.github.eslamasabry.oc.ui.design.layout.CapRole
 import io.github.eslamasabry.oc.ui.design.motion.MotionTokens
@@ -523,6 +527,24 @@ private fun GlowSample(style: KitGlowSampleStyle?) {
 
 /** One swatch of a [KitAccentRow]: its stored [id], its [color] as it will be used here and its name for a screen reader. */
 public data class KitAccentSwatch(val id: String, val color: Color, val label: String)
+
+/**
+ * The colour of [KitAccentRow]'s "Match theme" tile for [pack] at [dark]: the pack's own accent. The kit turns the
+ * design token into a Compose colour, so a feature arranges the row without reading any colour itself (plan 06 §4.2).
+ */
+public fun kitThemeAccent(pack: PackId, dark: Boolean): Color = Packs.of(pack).palette(dark).roles.accent.toColor()
+
+/**
+ * The swatches of a [KitAccentRow] for [pack] at [dark]: every accent guarded for this theme (the pack's roles with the
+ * accent as `partner`), each named by [labelFor]. The kit turns the design tokens into Compose colours, so a feature
+ * that arranges the row stays clear of `androidx.compose.ui.graphics` (plan 06 §4.2).
+ */
+public fun kitAccentSwatches(pack: PackId, dark: Boolean, labelFor: (String) -> String): List<KitAccentSwatch> {
+    val own = Packs.of(pack).palette(dark).roles
+    return Accents.swatches.map { sw ->
+        KitAccentSwatch(sw.id, own.withPartner(sw.of(dark)).partner.toColor(), labelFor(sw.id))
+    }
+}
 
 /**
  * The Accent choice of Settings › Appearance (Dart `KitAccentRow`): a "Match theme" tile first (the theme's own main

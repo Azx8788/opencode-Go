@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -41,9 +40,6 @@ import io.github.eslamasabry.oc.feature.settings.presentation.LiveStrength
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsActions
 import io.github.eslamasabry.oc.feature.settings.presentation.SettingsOutside
 import io.github.eslamasabry.oc.feature.settings.presentation.SurfaceStyle
-import io.github.eslamasabry.oc.ui.design.color.Accents
-import io.github.eslamasabry.oc.ui.design.color.Packs
-import io.github.eslamasabry.oc.ui.design.color.withPartner
 import io.github.eslamasabry.oc.ui.design.effects.AppearanceMode
 import io.github.eslamasabry.oc.ui.design.motion.MotionLevel
 import io.github.eslamasabry.oc.ui.design.style.Corners
@@ -67,7 +63,8 @@ import io.github.eslamasabry.oc.ui.kit.choice.KitSliderStep
 import io.github.eslamasabry.oc.ui.kit.choice.KitStepSlider
 import io.github.eslamasabry.oc.ui.kit.choice.KitStyleOptionCard
 import io.github.eslamasabry.oc.ui.kit.choice.KitAccentRow
-import io.github.eslamasabry.oc.ui.kit.choice.KitAccentSwatch
+import io.github.eslamasabry.oc.ui.kit.choice.kitAccentSwatches
+import io.github.eslamasabry.oc.ui.kit.choice.kitThemeAccent
 import io.github.eslamasabry.oc.ui.kit.choice.KitThemeOptionCard
 import io.github.eslamasabry.oc.ui.kit.foundation.KitDivider
 import io.github.eslamasabry.oc.ui.kit.foundation.KitEnabled
@@ -352,15 +349,11 @@ private fun ColumnScope.AppearanceControls(
             // Flutter's Accent: KitAccentRow.grid, "Match" first in the theme's own accent, then every swatch with its
             // name, four to a row, each guarded for this theme (lib/ui/screens/settings/appearance_screen.dart:946-962).
             val dark = LocalKitColors.current.dark
-            val own = Packs.of(ui.pack).palette(dark).roles
             KitAccentRow(
                 semanticsLabel = stringResource(Res.string.appearanceAskAccent),
                 matchLabel = stringResource(Res.string.appearanceAccentMatchShort),
-                themeAccent = Color(own.accent.v),
-                swatches =
-                    Accents.swatches.map { sw ->
-                        KitAccentSwatch(sw.id, Color(own.withPartner(sw.of(dark)).partner.v), accentWords(sw.id))
-                    },
+                themeAccent = kitThemeAccent(ui.pack, dark),
+                swatches = kitAccentSwatches(ui.pack, dark, ::accentWords),
                 selected = ui.accent,
                 onChanged = actions::onAccent,
                 modifier = Modifier.testTag("appearance-accent"),
