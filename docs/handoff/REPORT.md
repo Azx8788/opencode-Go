@@ -238,7 +238,7 @@
 - 风险/未决：detekt 476 条新告警需清理后才能取得全绿 fast lane；截图与真机证据未做；golden 参考图缺失仍按既有基线风险处理。
 - 证据：`dal:/tmp/p3v-kit.log`、`/tmp/p3u-diagnostics.log`、`/tmp/p3r-settings.log`、`/tmp/p3p-strings.log`、`/tmp/p3o-scan.log`；CI 链接见上；详见 `docs/handoff/PHASE3_HANDOFF.md` §2。
 
-## Phase 3 后续 — detekt 债务清零（2027-01-01，本地已验证，待提交与 CI 复跑）
+## Phase 3 后续 — detekt 债务清零（2027-01-01，本地已验证，已提交 `ea6e7fa7e`，待推送与 CI 复跑）
 
 - 背景：`52795326418`（`main` @ `00cfc172a`）summary FAIL 的 detekt ratchet **476 条新告警**（`--new-against origin/native/reboot`，签名 ratchet）。按仓库规则**未重新基线化、未新增无故 `@Suppress`**，全部通过修代码/拆分模块清理。
 - 本地工具链已补齐：JDK 17/21（`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`）、Android SDK `/root/android-sdk`（`platform-tools`、`platforms;android-37.1`、`platforms;android-36`、`build-tools;37.0.0`）、`native/local.properties`（git 忽略）、`bash tools/vendor/fetch.sh`；移走损坏的 `/root/.gradle/init.gradle` 到 `/root/.gradle-backup/init.gradle.sandbox-bak`；`/root/.gradle/gradle.properties` 设 `org.gradle.jvmargs=-Xmx5g`、`org.gradle.workers.max=2`、`kotlin.compiler.execution.strategy=in-process`、`oc.test.forks=1`。
