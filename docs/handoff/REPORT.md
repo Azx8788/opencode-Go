@@ -19,11 +19,11 @@
 | 签名策略 | Phase 1.2 要求一律使用旧 release keystore；Phase 1 期间曾暂定测试/预发布用测试签名 | **所有安装包（release/benchmark/preview/apk/custom/official/test draft）统一使用正式证书 `6EF379E5…7EFFC`（`6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`，PKCS12 alias `1`）；`verifyProductionLineage` 拒绝 test/preview/upstream 证书** | Owner 后续覆盖要求（优先于早期“只有正式版我才会签名”）；正式 keystore 仅存仓库外 `/root/projects/native-handoff/release-keystore/`，GitHub Secrets 已配置，本地 `native/key.properties` 已 gitignore |
 | 旧正式证书 | `PUBLIC_CI_CERT_SHA256` 改本仓库证书 | **`6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`**（旧正式 APK `apksigner` 实测值） | 上游 `1DE5BF…`、`842284…` 与 Legacy CI `2D010C…` 均非旧正式 lineage，已拒绝 |
 | ABI | arm64 only（x86_64 仅 emulator） | **release 严格 `arm64-v8a` only**：`splits.abi.include("arm64-v8a")`、`isUniversalApk = false`、release `jniLibs.excludes` 排除 `armeabi-v7a`/`x86`/`x86_64` | Owner 第 10 行 + brief §2.9 |
-| `main` 分支 | Phase 6 第 8 项最终切换 | **2026-12-30 已按 Owner 要求建立统一主分支 `main`**：由 `baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`（= `native/reboot`，`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）线性快进合并，再加修复提交 `f7a8271ec`、`00cfc172a`、`1683478a8`；此后修复与 Phase 4–7 统一提交到 `main`。默认分支仍是 `native/reboot`（未切换，待 Owner 确认），`native/reboot` 暂留在 `bd1df967` | Owner 2026-12-30 要求 + 2026-12-30 实跑 |
+| `main` 分支 | Phase 6 第 8 项最终切换 | **2026-12-30 已按 Owner 要求建立统一主分支 `main`**：由 `baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`（= `native/reboot`，`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）线性快进合并，再加修复提交 `f7a8271ec`、`00cfc172a`、`1683478a8`；此后修复与 Phase 4–7 统一提交到 `main`。默认分支已于 2027-01-01 切换为 `main`，`native/reboot` 暂留在 `bd1df967` | Owner 2026-12-30 要求 + 2026-12-30 实跑 + 2027-01-01 默认分支切换 |
 
 ## 0.1 最终报告汇总（§11 要求的 7 项，当前累计状态）
 
-1. **实际起点/上游 SHA/版本**：上游 `https://github.com/Eslamasabry/opencode-mobile-next` `master` 的 `c9ef9ec15ebe5d4c4f1e3cdf6c82680f388adeb4`（`versionName=3.0.9`, `versionCode=10211`，3.0.9-rc，无 3.0.9 正式 tag/Release；上游最新正式版仍为 `v3.0.8+10210`）。本仓库默认分支 `native/reboot`。详见 `docs/handoff/BASELINE.md`。
+1. **实际起点/上游 SHA/版本**：上游 `https://github.com/Eslamasabry/opencode-mobile-next` `master` 的 `c9ef9ec15ebe5d4c4f1e3cdf6c82680f388adeb4`（`versionName=3.0.9`, `versionCode=10211`，3.0.9-rc，无 3.0.9 正式 tag/Release；上游最新正式版仍为 `v3.0.8+10210`）。本仓库默认分支 `native/reboot`（2027-01-01 起已切换为 `main`）。详见 `docs/handoff/BASELINE.md`。
 2. **各 Phase commit / CI / 测试 / 设备证据**：见下方 Phase 0、Phase 1 小节。设备证据：Phase 0/1 未连接 Android 真机（本机无 `/dev/kvm`，未跑模拟器/真机安装测试），本阶段设备栏如实标“未执行（无设备/KVM）”；跨包与覆盖安装的设备验证归入 Phase 2.3 完成后与 Phase 7 验收。
 3. **数据迁移前后计数**：
    - `docs/native/migration/store-ledger.json` 行数：**396 → 436**（新增 40 行：34 `DEFERRED`、5 `DROPPED`、1 `NOT_STORED`，**0 个无 reader 的假 READ**；另修改 1 个既有行的 `aliases`，给 `pref:oc.providerRuntimeRefresh.v1.` 增加 `"oc.providerRuntimeRefresh"` 别名）。
@@ -232,7 +232,7 @@
   - `1683478a8` `test(updates): point the release fixture at this repository`：`UpdateFakes.kt` 的 `PAGE_URL`/`FILES` 由上游 `Eslamasabry/opencode-mobile-next` 改为 `Azx8788/opencode-Go`（`isTrustedReleaseFileUrl` 只信任本仓库，原夹具使 `offerable()` 恒为 false，6 项 `UpdatesViewModelTest` 因此拿不到更新）。
 - 未完成/阻塞：
   - **detekt 476 条新告警**（本地 `native/tool/qa/detekt.sh --new-against origin/native/reboot` 复跑计数与 CI 一致）：274 MagicNumber、99 MaxLineLength、28 ReturnCount、14 CyclomaticComplexMethod、10 WildcardImport、9 LongParameterList、9 LongMethod、9 TooGenericExceptionCaught、6 ComplexCondition、6 LoopWithTooManyJumpStatements、5 TooManyFunctions、3 UseCheckOrError、2 ThrowsCount、1 NestedBlockDepth、1 UnusedPrivateMember；分布在 57 个文件，最多的是 `ui/design/.../ApplicationThemes.kt` 92、`android/shizuku/.../ShizukuSafetyOverlay.kt` 70、`ShizukuController.kt` 68、`engine/settings/.../AppFonts.kt` 44、`ShizukuCommandService.kt` 26、`ShizukuNativeBridge.kt` 20、`LogFileMirror.kt` 18。按仓库规则须修复（不得重新基线化或无故 `@Suppress`），尚未开始。
-  - 360dp en/zh 截图与真机 smoke 未做；正式发布未执行；`native/reboot` 尚未快进到 `main`，默认分支切换待 Owner 确认。
+  - 360dp en/zh 截图与真机 smoke 未做；正式发布未执行；`native/reboot` 尚未快进到 `main`（默认分支已于 2027-01-01 切换为 `main`）。
 - 变更：4 个新模块 `:android:shizuku`、`:android:fonts`、`:android:storage`、`:android:diagnostics`（已登记 `MODULE_OWNERS`）；`ShizukuLinuxAccess` 桥接在 `:androidApp` 侧接线，`:android:linux` 保持 HEAD；`AppLogMirrorService` 挂入 `OcApplication`/`AndroidAppGraph`/`MainActivity`；新增 en/zh `strings_phase3.xml` 各 80 键，中英键名与占位符一致；`store-ledger.json` 10 行翻 `READ`（`nativeReader` 路径全部存在）。`Drift` 与 `B-L10N-010` 改为要求新增键有中文对应，保留历史其它语言检查。
 - 数据迁移：读取旧 `oc.appFonts`、`oc.chatFont`、`oc.applicationTheme`、`shizuku_settings`、私有 `chat_fonts`、`logs` 及对应权限/组件，未改旧包数据。
 - 风险/未决：detekt 476 条新告警需清理后才能取得全绿 fast lane；截图与真机证据未做；golden 参考图缺失仍按既有基线风险处理。
@@ -261,13 +261,13 @@
   - `cecfd4f724` `fix(settings): let the kit build the appearance accent row's colours`：按 `Argb` 契约（"the kit turns it into a Compose `Color`"）把 `AppearanceBodyControls.kt` 的 `androidx.compose.ui.graphics.Color`/`Accents`/`Packs`/`withPartner` 依赖移出，kit 新增 `kitThemeAccent`/`kitAccentSwatches`，feature 只传 `PackId`。
   - `9f821ab5ae` `fix(settings): make the kit accent-row helper composable`：`kitAccentSwatches` 标 `@Composable`、`labelFor: @Composable (String) -> String`，调用点由函数引用改 lambda。
   - `6ee8071765` `fix(kit): keep kitAccentSwatches' signature within the limit`：签名参数逐行换行，`MaxLineLength` 归零。
-- 状态：detekt 债务清零并已推送 `main`；**fast lane 全绿 `53108702909`**（compile / desktop 7630 / apk / android 2351 / detekt 0 new / security executed / summary PASS）。`native/reboot` 快进到 `main` 与默认分支切换仍待 Owner 确认；360dp en/zh 截图、真机 smoke 与正式发布均未执行。
+- 状态：detekt 债务清零并已推送 `main`；**fast lane 全绿 `53108702909`**（compile / desktop 7630 / apk / android 2351 / detekt 0 new / security executed / summary PASS）。`native/reboot` 快进到 `main` 仍待 Owner 确认（默认分支已于 2027-01-01 切换为 `main`）；360dp en/zh 截图、真机 smoke 与正式发布均未执行。
 
 ## 分支合并与单一主分支要求（Owner，2026-12-30）
 
 - 要求：把 `phase3/android-integration` 及尚存工作分支按依赖顺序合并进统一主分支，保留全部已完成工作，不 force push；之后 Phase 4–7 与修复统一在主分支提交，不再长期并行分叉；同步更新交接文档。
 - **2026-12-30 执行结果**：远端五个分支实为线性祖先链（`baseline/c9ef9ec1-qa` = `baseline/c9ef9ec1` `8d317960` ⊂ `phase2/providers-gateway-backup` = `native/reboot` `bd1df967` ⊂ `phase3/android-integration` `75c40655`），因此合并是快进，无冲突、无内容丢失、无历史改写。已新建并推送 `main`（首个提交 `f7a8271ec`，当前 `1683478a8`），包含三个大分支的全部提交与后续修复；`phase3/android-integration`、`phase2/providers-gateway-backup`、`baseline/*` 保持原指针作为历史/基线快照。
-- 默认分支仍是 `native/reboot`（`bd1df967`，尚未快进、未切换），切换默认分支到 `main` 与 `native/reboot` 改名按 Phase 6 规则待 Owner 确认后执行；**绝不碰 `Azx8788/opencode-plus`**。
+- 默认分支已于 **2027-01-01 切换为 `main`**（GitHub API `PATCH default_branch=main`，`origin/HEAD -> origin/main`）；`native/reboot`（`bd1df967`）快进到 `main` 与改名按 Phase 6 规则待 Owner 确认后执行；**绝不碰 `Azx8788/opencode-plus`**。
 - 后续所有修复与 Phase 4–7 只在 `main` 提交；每次提交前跑 `bash native/tool/scan_push.sh` 与 `native/tool/check_commits.sh`。
 
 ## Phase 4–7 — 未开始

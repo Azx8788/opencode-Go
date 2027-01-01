@@ -2,7 +2,7 @@
 
 > 更新时间：2027-01-01。主入口是 **`docs/handoff/PHASE3_HANDOFF.md`**，接手提示词是 **`docs/handoff/PHASE3_AGENT_PROMPT.md`**，真实执行记录见 **`docs/handoff/REPORT.md`**（Owner 覆盖规则在该文件 §0，优先级高于 `docs/handoff/AGENT_BRIEF.md` 正文冲突条款）。
 >
-> **统一主分支 `main` 已建立并推送**：`baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`/`native/reboot`（`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）是线性祖先链，快进合并无冲突；`main` 当前 `6ee8071765`（`1683478a8` 之后再叠加 detekt 清理与两处 CI 修复：`ea6e7fa7e`、`2599a47f01`、`bdb07424b6`、`913ce194d4`、`cecfd4f724`、`9f821ab5ae`、`6ee8071765`）。之后 Phase 4–7 与全部修复只在 `main` 提交。默认分支仍为 `native/reboot`（`bd1df967`，未快进/未切换，待 Owner 确认）；不 force push、不碰旧仓库 `Azx8788/opencode-plus`。
+> **统一主分支 `main` 已建立并推送**：`baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`/`native/reboot`（`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）是线性祖先链，快进合并无冲突；`main` 当前 `549873a168`（`1683478a8` 之后再叠加 detekt 清理、两处 CI 修复与交接文档回填：`ea6e7fa7e`、`2599a47f01`、`bdb07424b6`、`913ce194d4`、`cecfd4f724`、`9f821ab5ae`、`6ee8071765`、`549873a168`）。之后 Phase 4–7 与全部修复只在 `main` 提交。**默认分支已于 2027-01-01 切换为 `main`**（GitHub API `PATCH default_branch=main`，`origin/HEAD -> origin/main`）；`native/reboot` 仍停在 `bd1df967`（未快进，待 Owner 确认）。不 force push、不碰旧仓库 `Azx8788/opencode-plus`。
 >
 > **CI 实测（`workflow_dispatch`）**：`52788265777`（`main` @ `f7a8271ec`，custom tasks）**success**（`:quality:test` 171/171、`:quality:secTest` 64/64、`compileAllTestSources` 运行、双 flavor 编译）；`52785070702` 首曝的 `ExportedSurfaceTest` 已在 `f7a8271ec` 修复。**最新 fast lane `53108702909`（`main` @ `6ee8071765`）全绿 PASS**（见下）。
 >
@@ -11,7 +11,7 @@
 >
 > **2027-01-01 detekt 债务清理（已提交并推送）**：按“不得重新基线化、不得无故 `@Suppress`”修复全部 **476 条 detekt 新告警**，`native/tool/qa/detekt.sh --new-against origin/native/reboot` 全量 12 模块复核 **new 0**（涉及 80 修改 + 10 新增拆分文件）。已随上述提交链推送 `main`，并由 `53108702909` 确认 detekt 0 new。
 >
-> **尚未完成**：`native/reboot` 快进到 `main` 与默认分支切换、360dp en/zh 截图与真机 smoke、正式发布（均待 Owner 确认后执行，未执行）。**Phase 3 后续代码/detekt/CI 部分已全部闭环。**
+> **尚未完成**：`native/reboot` 快进到 `main`（默认分支已于 2027-01-01 切换为 `main`）、360dp en/zh 截图与真机 smoke、正式发布（均待 Owner 确认后执行，未执行）。**Phase 3 后续代码/detekt/CI 部分已全部闭环。**
 >
 > 已实现 3.1 Shizuku（59 项）、3.2 字体（4+155 项）、3.3 Lucent/Claude 主题（217 项 + 设置页 416 通过/38 跳过）、3.4 SAF 私有存储（5 项）、3.5 日志镜像（8 项）；中英 `strings_phase3.xml` 各 80 键、`:tools:strings:test` 90/90、`:quality:scan` 133/133、`:ui:kit:compileAndroidMain` 成功。远程 `dal` 在本轮沙箱已不可达（无 SSH 密钥），后续以 GitHub CI 为准。
 

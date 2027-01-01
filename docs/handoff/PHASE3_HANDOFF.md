@@ -6,8 +6,8 @@
 
 ## 0. 交接时的仓库事实
 
-- 目标仓库：`https://github.com/Azx8788/opencode-Go`（PUBLIC，当前默认分支 `native/reboot`，远端 `main` 目前**不存在**）。**绝不向旧仓库 `Azx8788/opencode-plus` 推 Native 代码**，不改其 `main`/tag/Release。
-- **2026-12-30 合并结果**：`baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`（= `native/reboot`，`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）是线性祖先链，已快进合并进新建的 **`main`**（当前 `1683478a8`，含修复 `f7a8271ec`、`00cfc172a`、`1683478a8`）；之后所有修复与 Phase 4–7 只在 `main` 提交。默认分支仍 `native/reboot`（`bd1df967`，未快进/未切换，待 Owner 确认）；`phase3/android-integration` 等旧分支保留为历史/基线快照。
+- 目标仓库：`https://github.com/Azx8788/opencode-Go`（PUBLIC）。**默认分支已于 2027-01-01 切换为 `main`**（`origin/HEAD -> origin/main`，`main` 当前 `549873a168`；`native/reboot` 保留在 `bd1df967`）。**绝不向旧仓库 `Azx8788/opencode-plus` 推 Native 代码**，不改其 `main`/tag/Release。
+- **2026-12-30 合并结果**：`baseline/c9ef9ec1`（`8d317960`）→ `phase2/providers-gateway-backup`（= `native/reboot`，`bd1df967`）→ `phase3/android-integration`（`2e0a4644`、`75c40655`）是线性祖先链，已快进合并进 **`main`**（当前 `549873a168`，含修复 `f7a8271ec`、`00cfc172a`、`1683478a8` 与 detekt/CI 收尾 `ea6e7fa7e`…`6ee8071765`、文档回填 `549873a168`）；之后所有修复与 Phase 4–7 只在 `main` 提交。**默认分支已于 2027-01-01 切换为 `main`**；`native/reboot`（`bd1df967`）快进到 `main` 仍待 Owner 确认；`phase3/android-integration` 等旧分支保留为历史/基线快照。
 - 原工作分支：`phase3/android-integration`，基线 `bd1df967e25e`（= `origin/native/reboot`）。
 - Phase 3 代码提交：`2e0a46445a0` `feat(phase3): integrate Android access, fonts, app themes and log mirroring [skip ci]`（108 文件、+7453/-75，已过 `native/tool/scan_push.sh` 与 `git diff --check`）。
 - **CI 已实跑（2026-12-30，全部 `workflow_dispatch`）**：
@@ -15,7 +15,7 @@
   - `52788265777`（`main` @ `f7a8271ec`，custom tasks）**success**：`:quality:test` 171/171、`:quality:secTest` 64/64、`compileAllTestSources` 运行、双 flavor 编译运行。**这两项 Phase 3 遗留“无结论”门禁已取得通过结论。**
   - `52795326418`（`main` @ `00cfc172a`，fast lane）：compile / apk（72 MB preview-benchmark）/ 9 个 desktop 分片 7603 项 / android unit 2351 / detekt job 全部通过；**summary FAIL**：detekt ratchet 476 条新告警 + `feature/updates` `UpdatesViewModelTest` 6 项失败（夹具 URL 指向旧上游，已在 `1683478a8` 修复，待复跑）。
 - **2027-01-01 进展（已推送并复跑全绿）**：detekt 476 条新告警已清零并推送 `main`（`ea6e7fa7e`，未重新基线化、未新增无故 `@Suppress`；80 修改 + 10 新增拆分文件，详见 `docs/handoff/REPORT.md` §Phase 3 后续）。随后修复两处回归并复跑 fast lane：`bdb07424b6`（`B-LOG-402/408`）、`913ce194d4`（19 个端口测试补 `SettingsPresenterPorts` import）、`cecfd4f724` + `9f821ab5ae`（Accent 行改由 kit 转换 token→Color，`kitAccentSwatches` 标 `@Composable`）、`6ee8071765`（签名换行清 `MaxLineLength`）。
-- **尚未完成**：`native/reboot` 快进到 `main`、默认分支切换（待 Owner 确认）、360dp en/zh 截图与真机 smoke、正式发布。（detekt 清理与全绿 fast lane 已完成，见 §2。）
+- **尚未完成**：`native/reboot` 快进到 `main`（默认分支已于 2027-01-01 切换为 `main`）、360dp en/zh 截图与真机 smoke、正式发布。（detekt 清理与全绿 fast lane 已完成，见 §2。）
 - Owner 覆盖规则（高于 `AGENT_BRIEF.md` 正文冲突条款，详见 `REPORT.md` §0）：包名 `com.azx8788.opencode.go`（`preview` 为 `.preview`）、Kotlin namespace 保持 `io.github.eslamasabry.opencode_mobile`、只发 `arm64-v8a`、所有安装包统一正式证书 `6EF379E5E8F4356F2C8F3E0C21290692BE6D94BFBC4B34D3BDF54FF089A7EFFC`、`minSdk 26` / `targetSdk 36` / `compileSdk 37.1`、无 Firebase 要求。
 - **新增文案只做英文与简体中文**：`values/strings_phase3.xml` 与 `values-zh/strings_phase3.xml` 各 80 键逐一配对，占位符一致；保留历史其它语言文件，不作为新增键门槛。`Drift` 与 `B-L10N-010` 已改为要求新增键有中文对应，仍校验已存在翻译与占位符；`translation-state/zh.tsv` 已写回。
 
@@ -24,7 +24,7 @@
 1. 把 `phase3/android-integration`（以及尚存的其它工作分支）按依赖顺序合并进统一主分支；`native/reboot` 是当前已验证的绿色基线，不得 force push、不得丢弃任何未完成工作。
 2. 后续 Phase 4–7 与全部修复**统一在主分支上提交**，不再长期分叉多个并行功能分支；需要隔离验证时用临时 worktree，但不改写历史、不 force push。
 3. 同步更新相关文档以反映新工作流：`docs/handoff/REPORT.md`（§0 与 Phase 3 小节）、根目录 `HANDOFF.md`、`docs/handoff/PHASE2_HANDOFF.md`、`docs/handoff/BASELINE.md`、`docs/handoff/PHASE3_HANDOFF.md`，说明主分支名称、合并来源与验证结论。
-4. 本仓库当前没有 `main`，旧 `main` 在 `Azx8788/opencode-plus`；具体把 `native/reboot` 改名 `main` 或新建 `main` 属于 Phase 6 的最终分支切换，先与 Owner 确认再执行不可逆的默认分支操作。**绝不碰旧仓库。**
+4. `main` 已建立（`549873a168`）并**于 2027-01-01 被设为默认分支**；旧 `main` 在 `Azx8788/opencode-plus`（本仓库与此无关）。把 `native/reboot` 改名/快进为 `main` 属于 Phase 6 的最终分支切换，仍须先与 Owner 确认。**绝不碰旧仓库。**
 
 ## 1. Phase 3 实现清单（代码已提交）
 
