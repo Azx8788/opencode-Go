@@ -353,7 +353,7 @@ private fun ColumnScope.AppearanceControls(
                 semanticsLabel = stringResource(Res.string.appearanceAskAccent),
                 matchLabel = stringResource(Res.string.appearanceAccentMatchShort),
                 themeAccent = kitThemeAccent(ui.pack, dark),
-                swatches = kitAccentSwatches(ui.pack, dark, ::accentWords),
+                swatches = kitAccentSwatches(ui.pack, dark) { accentWords(it) },
                 selected = ui.accent,
                 onChanged = actions::onAccent,
                 modifier = Modifier.testTag("appearance-accent"),

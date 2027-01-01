@@ -539,7 +539,8 @@ public fun kitThemeAccent(pack: PackId, dark: Boolean): Color = Packs.of(pack).p
  * accent as `partner`), each named by [labelFor]. The kit turns the design tokens into Compose colours, so a feature
  * that arranges the row stays clear of `androidx.compose.ui.graphics` (plan 06 §4.2).
  */
-public fun kitAccentSwatches(pack: PackId, dark: Boolean, labelFor: (String) -> String): List<KitAccentSwatch> {
+@Composable
+public fun kitAccentSwatches(pack: PackId, dark: Boolean, labelFor: @Composable (String) -> String): List<KitAccentSwatch> {
     val own = Packs.of(pack).palette(dark).roles
     return Accents.swatches.map { sw ->
         KitAccentSwatch(sw.id, own.withPartner(sw.of(dark)).partner.toColor(), labelFor(sw.id))
