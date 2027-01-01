@@ -71,8 +71,12 @@ class LogFileMirrorTest {
         val dir = File(temp.root, "private")
         dir.mkdirs()
         val clock = FakeClock(System.currentTimeMillis())
-        val old = File(dir, "app-2027-01-01.log").apply { writeText("old\n") }
-        val recent = File(dir, "app-2027-01-14.log").apply { writeText("recent\n") }
+        val dayMs = 24L * 60 * 60 * 1000
+        // Names come from the clock: a fixed date can equal today's log file and be recreated after pruning.
+        val oldDay = LogFormatting.dayOf(clock.millis - 8 * dayMs)
+        val recentDay = LogFormatting.dayOf(clock.millis - dayMs)
+        val old = File(dir, "app-$oldDay.log").apply { writeText("old\n") }
+        val recent = File(dir, "app-$recentDay.log").apply { writeText("recent\n") }
         val other = File(dir, "keep.txt").apply { writeText("keep\n") }
         val otherLog = File(dir, "notes.log").apply { writeText("keep\n") }
         old.setLastModified(clock.millis - 8L * 24 * 60 * 60 * 1000)

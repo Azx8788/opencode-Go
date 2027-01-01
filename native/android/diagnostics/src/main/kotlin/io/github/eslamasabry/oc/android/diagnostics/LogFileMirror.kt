@@ -91,7 +91,9 @@ class LogFileMirror(
         val sink = root?.let { DailyLogSink(it, clock, runId, limits) }
         val today = LogFormatting.dayOf(clock.now().toEpochMilliseconds())
         if (sink != null && sink.ensureOpen()) {
-            if (replayToday && privateSink.day == today) privateSink.replayTo(sink)
+            // Replay only into a file this refresh just created: an already mirrored file must not get today's
+            // lines twice.
+            if (replayToday && privateSink.day == today && sink.written == 0L) privateSink.replayTo(sink)
             publicSink = sink
             publicEnabled = true
         } else {
