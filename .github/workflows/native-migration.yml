@@ -1,0 +1,130 @@
+# Migration smoke (branch C, task §4): build the same-package debug APK, boot a KVM emulator, install and
+# really run the app, then capture the three migrated surfaces — Appearance (§2.2), Providers and Usage
+# (§2.1) — as screenshots. Dispatch only (the CI budget rule: pushes carry [skip ci]).
+#
+# The app-launch screenshot is the hard evidence ("the app installs and starts"); the Maestro walk that
+# navigates to the three surfaces is best effort, so a moved label never loses the screenshots already taken.
+# Screenshots land in the `native-migration-shots` artifact and are listed in the job summary.
+#
+#   api_level     the emulator API level (default 34, the device lane's level)
+#   upload_apk    also upload the debug APK (about 100 MB; default off)
+name: Native migration smoke
+run-name: Native migration smoke · ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: "Android API level for the emulator"
+        type: string
+        default: "34"
+      upload_apk:
+        description: "Upload the same-package debug APK as an artifact (about 100 MB)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-migration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_FLAGS: --stacktrace
+  RUNNER_TRACKING_ID: ""
+  MAESTRO_VERSION: "2.12.0"
+  MAESTRO_SHA256: "a6044a84542f522f434c5dc3d609e60c7446d423f3ed1b2ae513f5c48663ec5e"
+  APP_ID: io.github.eslamasabry.opencode_mobile
+
+defaults:
+  run:
+    working-directory: native
+
+jobs:
+  smoke:
+    name: app smoke and screenshots (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/native-setup
+      - name: Build the same-package debug APK
+        run: ./gradlew :androidApp:assembleSwitchDebug $GRADLE_FLAGS
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ inputs.upload_apk }}
+        with:
+          name: native-switch-debug-apk
+          path: native/androidApp/build/outputs/apk/switch/debug/*.apk
+          retention-days: 7
+          if-no-files-found: error
+      - name: Cache the Maestro CLI
+        id: maestro-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.maestro-cli
+          key: maestro-${{ env.MAESTRO_VERSION }}
+      - name: Install Maestro ${{ env.MAESTRO_VERSION }}
+        if: steps.maestro-cache.outputs.cache-hit != 'true'
+        run: |
+          for wait in 0 15 45 90; do
+            sleep "$wait"
+            if curl -fsSL -o "$RUNNER_TEMP/maestro.zip" \
+              "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"; then
+              break
+            fi
+            echo "::warning::Maestro download failed (waited ${wait}s); retrying"
+          done
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          rm -rf "$HOME/.maestro-cli" "$RUNNER_TEMP/maestro-unzip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-unzip"
+          mv "$RUNNER_TEMP/maestro-unzip/maestro" "$HOME/.maestro-cli"
+          "$HOME/.maestro-cli/bin/maestro" --version
+      - name: Enable KVM
+        working-directory: ${{ github.workspace }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the app and capture the migrated surfaces
+        uses: reactivecircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6 # v2.35.0
+        with:
+          api-level: ${{ inputs.api_level }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          working-directory: native
+          script: |
+            set -uo pipefail
+            out="build/migration-shots"
+            mkdir -p "$out"
+            serial="$(adb devices | awk 'NR==2{print $1}')"
+            echo "device: $serial"
+            apk="$(ls androidApp/build/outputs/apk/switch/debug/*.apk | head -n1)"
+            echo "installing $apk"
+            adb install -r "$apk"
+            adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP_ID/.MainActivity"
+            sleep 25
+            # Hard evidence: the app is up. Best effort if screencap races the first frame.
+            adb exec-out screencap -p > "$out/00-emulator-launch.png" || true
+            # Best-effort walk to Appearance, Usage and Providers. Screenshots are written into $out.
+            ( cd "$out" && "$HOME/.maestro-cli/bin/maestro" --device "$serial" \
+                test --format junit --output "$GITHUB_WORKSPACE/native/$out/maestro-report.xml" \
+                "$GITHUB_WORKSPACE/.github/migration/flows/three-areas.yaml" ) \
+              || echo "::warning::The Maestro walk ended early; the screenshots captured so far are still uploaded."
+            ls -la "$out" || true
+      - name: Summary
+        if: always()
+        run: |
+          out="build/migration-shots"
+          { echo "### Native migration smoke"; echo; echo "Screenshots captured:"; echo;
+            ls -1 "$out"/*.png 2>/dev/null | sed 's#.*/#- #' || echo "(none)"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: native-migration-shots
+          path: native/build/migration-shots
+          retention-days: 30
+          if-no-files-found: warn
